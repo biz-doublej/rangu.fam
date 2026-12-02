@@ -2,9 +2,10 @@
 
 import React from 'react'
 import { useRouter } from 'next/navigation'
-import { Coins, Gamepad2, ShoppingBag, Trophy, UserRound } from 'lucide-react'
+import { Gamepad2, ShoppingBag, Trophy, UserRound } from 'lucide-react'
 import { WikiShell, WikiPageHeader } from '@/components/wiki'
 import type { GamecenterMe } from './useGamecenterMe'
+import './gamecenter.css'
 
 const TABS = [
   { key: 'lobby', label: '로비', icon: Gamepad2, href: '/wiki/game' },
@@ -38,38 +39,42 @@ export function GamecenterFrame({
   return (
     <WikiShell
       pageHeader={
-        <WikiPageHeader
-          title="이랑게임센터"
-          subtitle={subtitle}
-          tabs={TABS.map(({ key, label, icon }) => ({ key, label, icon }))}
-          activeTab={active}
-          onTabChange={(key) => {
-            const tab = TABS.find((item) => item.key === key)
-            if (tab && tab.key !== active) router.push(tab.href)
-          }}
-          actions={
-            me && (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-md border border-[color:var(--wiki-rule)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm font-semibold text-[color:var(--wiki-ink)]"
-                aria-label={`내 포인트 ${formatPoints(me.wallet.balance)}`}
-              >
-                <Coins className="h-4 w-4 text-[color:var(--wiki-warning)]" aria-hidden />
-                <span className="tabular-nums">{formatPoints(me.wallet.balance)}</span>
-              </span>
-            )
-          }
-        />
+        <div className="gc-theme">
+          <div className="gc-marquee__bulbs mb-2 rounded-sm" aria-hidden />
+          <WikiPageHeader
+            title="이랑게임센터"
+            subtitle={subtitle}
+            tabs={TABS.map(({ key, label, icon }) => ({ key, label, icon }))}
+            activeTab={active}
+            onTabChange={(key) => {
+              const tab = TABS.find((item) => item.key === key)
+              if (tab && tab.key !== active) router.push(tab.href)
+            }}
+            actions={
+              me && (
+                <span className="gc-coin text-sm" aria-label={`내 포인트 ${formatPoints(me.wallet.balance)}`}>
+                  <span className="gc-coin__mark" aria-hidden>
+                    P
+                  </span>
+                  <span className="tabular-nums">{formatPoints(me.wallet.balance)}</span>
+                </span>
+              )
+            }
+          />
+        </div>
       }
     >
-      {error ? (
-        <p role="alert" className="wiki-mbox wiki-mbox--danger">
-          {error}
-        </p>
-      ) : loading || !me ? (
-        <p className="py-10 text-center text-sm text-[color:var(--wiki-ink-muted)]">불러오는 중입니다.</p>
-      ) : (
-        children
-      )}
+      <div className="gc-theme">
+        {error ? (
+          <p role="alert" className="wiki-mbox wiki-mbox--danger">
+            {error}
+          </p>
+        ) : loading || !me ? (
+          <p className="py-10 text-center text-sm text-[color:var(--wiki-ink-muted)]">불러오는 중입니다.</p>
+        ) : (
+          children
+        )}
+      </div>
     </WikiShell>
   )
 }
