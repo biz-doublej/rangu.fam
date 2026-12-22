@@ -339,7 +339,7 @@ function OmokPanel({
   const stone = (color: 'black' | 'white') => (
     <span
       className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border"
-      style={{ background: color === 'black' ? '#1b1b1f' : '#f5f5f2', borderColor: color === 'black' ? '#000' : '#9a9a94' }}
+      style={{ background: color === 'black' ? '#1b1b1f' : '#f5f5f2', borderColor: '#9a9a94' }}
       aria-hidden
     />
   )

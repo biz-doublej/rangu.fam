@@ -11,6 +11,14 @@
   --gc-yellow: #FFC531;
   --gc-red: #D33447;
   --gc-ground: #F3F1F8;
+  /* 선·그림자·카드 면. 다크에서는 아래에서 바꾼다. 노란 면 위의 글자는 늘 --gc-ink. */
+  --gc-line: #1E1A2E;
+  --gc-shadow: #1E1A2E;
+  --gc-paper: #FFFFFF;
+  --gc-paper-2: #FBF9FF;
+  --gc-grid: rgba(30, 26, 46, 0.07);
+  /* 아직 못 뽑은 인형의 실루엣 */
+  --gc-silhouette: brightness(0) opacity(0.25);
 
   --wiki-bg-deep: #F3F1F8;
   --wiki-bg: #F3F1F8;
@@ -38,16 +46,56 @@
 
   --wiki-link: #3B2E8C;
   --wiki-link-hover: #1E1A2E;
+  --wiki-field: #FFFFFF;
+}
+
+/* 이랑위키 다크 (휴대폰은 '자동'일 때도 다크): 불 꺼진 오락실 */
+:root[data-wiki-color='dark'] .gc-theme {
+  --gc-ground: #111318;
+  --gc-line: #5B4F8C;
+  --gc-shadow: #3A3160;
+  --gc-paper: #211B38;
+  --gc-paper-2: #1B162E;
+  --gc-grid: rgba(207, 200, 230, 0.06);
+  --gc-silhouette: brightness(0) invert(1) opacity(0.22);
+
+  --wiki-bg-deep: #111318;
+  --wiki-bg: #17132A;
+  --wiki-bg-2: #2E2650;
+  --wiki-panel: #211B38;
+  --wiki-panel-strong: #2A2347;
+  --wiki-chrome: #17132A;
+
+  --wiki-ink: #F4F1FC;
+  --wiki-ink-soft: #DAD4EC;
+  --wiki-ink-muted: #B5ACD0;
+  --wiki-ink-faint: #9489B5;
+
+  --wiki-rule: #3D3462;
+  --wiki-rule-strong: #5B4F8C;
+
+  --wiki-accent: #FF7D8A;
+  --wiki-accent-strong: #FFA3AC;
+  --wiki-accent-soft: rgba(255, 125, 138, 0.16);
+  --wiki-accent-line: rgba(255, 125, 138, 0.5);
+
+  --wiki-success: #6FCF9F;
+  --wiki-warning: #F0BE5C;
+  --wiki-danger: #FF8D97;
+
+  --wiki-link: #BDB0FF;
+  --wiki-link-hover: #FFFFFF;
+  --wiki-field: #17132A;
 }
 
 /* 카드: 굵은 잉크 테두리 + 어긋난 그림자 */
 [data-section='wiki'] .gc-theme .wiki-panel {
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 14px;
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
 }
 [data-section='wiki'] .gc-theme .wiki-panel:hover {
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
 }
 [data-section='wiki'] .gc-theme a.wiki-panel:hover {
   transform: translateY(-2px);
@@ -63,7 +111,7 @@
 }
 [data-section='wiki'] .gc-theme .wiki-chip.is-active {
   background: var(--gc-yellow);
-  border-color: var(--gc-ink);
+  border-color: var(--gc-line);
   color: var(--gc-ink);
 }
 
@@ -77,9 +125,9 @@
 .gc-marquee {
   background: var(--gc-night);
   color: #FFFFFF;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 14px;
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
   overflow: hidden;
 }
 .gc-marquee__bulbs {
@@ -104,9 +152,9 @@
   padding: 4px 14px 4px 4px;
   background: var(--gc-yellow);
   color: var(--gc-ink);
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 9999px;
-  box-shadow: 2px 2px 0 var(--gc-ink);
+  box-shadow: 2px 2px 0 var(--gc-shadow);
   font-weight: 700;
 }
 .gc-coin__mark {
@@ -135,7 +183,7 @@
 }
 .gc-gauge > span.is-on {
   background: var(--gc-yellow);
-  border-color: var(--gc-ink);
+  border-color: var(--gc-line);
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16);
 }
 
@@ -154,9 +202,9 @@
   padding: 14px 18px;
   background: var(--gc-night);
   color: #FFFFFF;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 16px;
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
 }
 .gc-status__label {
   font-size: 12px;
@@ -207,11 +255,12 @@
   border-color: #6B5A2A;
 }
 .gc-status__button {
+  white-space: nowrap;
   margin-left: 6px;
   padding: 7px 12px;
   background: var(--gc-yellow);
   color: var(--gc-ink);
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 10px;
   box-shadow: 2px 2px 0 #0E0A1E;
   font-size: 13px;
@@ -224,11 +273,11 @@
 
 /* ── 로비: 건물 ──────────────────────────────── */
 .gc-building {
-  border: 3px solid var(--gc-ink);
+  border: 3px solid var(--gc-line);
   border-radius: 22px 22px 8px 8px;
-  box-shadow: 6px 6px 0 var(--gc-ink);
+  box-shadow: 6px 6px 0 var(--gc-shadow);
   overflow: hidden;
-  background: #FFFFFF;
+  background: var(--gc-paper);
 }
 .gc-building__roof {
   display: flex;
@@ -247,10 +296,10 @@
 .gc-floor {
   display: flex;
   flex-wrap: wrap;
-  border-top: 3px solid var(--gc-ink);
+  border-top: 3px solid var(--gc-line);
 }
 .gc-floor:nth-of-type(odd) {
-  background: #FBF9FF;
+  background: var(--gc-paper-2);
 }
 .gc-floor__side {
   flex: 0 0 170px;
@@ -299,10 +348,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #FFFFFF;
-  color: var(--gc-ink);
-  border: 2px solid var(--gc-ink);
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  background: var(--gc-paper);
+  color: var(--wiki-ink);
+  border: 2px solid var(--gc-line);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
   text-decoration: none;
   transition: transform 0.15s ease;
 }
@@ -318,8 +367,8 @@
 .gc-card--board {
   border-radius: 6px;
   background-image:
-    linear-gradient(rgba(30, 26, 46, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(30, 26, 46, 0.07) 1px, transparent 1px);
+    linear-gradient(var(--gc-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gc-grid) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 .gc-card__marquee {
@@ -327,7 +376,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 14px;
-  border-bottom: 2px solid var(--gc-ink);
+  border-bottom: 2px solid var(--gc-line);
   font-family: var(--font-han), 'Black Han Sans', sans-serif;
   font-size: 1.25rem;
 }
@@ -385,6 +434,26 @@
   border: 2px dashed #8E86A8;
 }
 
+/* 휴대폰: 층 표지판은 가로 띠로, 카드는 한 줄에 하나 */
+@media (max-width: 640px) {
+  .gc-stamps {
+    flex-wrap: wrap;
+  }
+  .gc-floor__side {
+    flex: 1 1 100%;
+    min-height: 0;
+    padding: 14px 16px;
+  }
+  .gc-floor__body {
+    flex-basis: 100%;
+    padding: 16px;
+  }
+  .gc-card {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
 /* 열린 방 자리 (지금은 비어 있음) */
 .gc-tables {
   padding: 14px 16px;
@@ -395,7 +464,7 @@
   color: var(--wiki-ink-muted);
 }
 .gc-tables strong {
-  color: var(--gc-ink);
+  color: var(--wiki-ink);
 }
 
 /* 출입문 */
@@ -405,16 +474,31 @@
   align-items: center;
   gap: 14px 24px;
   padding: 18px 20px;
-  border-top: 3px solid var(--gc-ink);
+  border-top: 3px solid var(--gc-line);
   background: var(--gc-yellow);
+  color: var(--gc-ink);
 }
 .gc-door__title {
   font-family: var(--font-han), 'Black Han Sans', sans-serif;
   font-size: 1.375rem;
 }
 .gc-slots {
+  position: relative;
   display: flex;
   gap: 6px;
+  border-radius: 10px;
+}
+.gc-slots:focus-within {
+  outline: 3px solid var(--gc-ink);
+  outline-offset: 4px;
+}
+.gc-slots__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: text;
+  font-size: 16px;
 }
 .gc-slots > span {
   display: grid;
@@ -422,6 +506,7 @@
   width: 40px;
   height: 52px;
   background: #FFFFFF;
+  color: var(--gc-ink);
   border: 2px solid var(--gc-ink);
   border-radius: 8px;
   box-shadow: inset 0 -4px 0 #D9D4E6;
@@ -433,18 +518,18 @@
   padding: 12px 20px;
   background: var(--gc-red);
   color: #FFFFFF;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 10px;
-  box-shadow: 3px 3px 0 var(--gc-ink);
+  box-shadow: 3px 3px 0 var(--gc-shadow);
   font-family: var(--font-han), 'Black Han Sans', sans-serif;
   font-size: 1.125rem;
 }
 
 /* ── 버튼과 입력칸 (게임 화면 공통) ───────────── */
 .gc-theme .gc-btn {
-  background: #FFFFFF;
-  color: var(--gc-ink);
-  border: 2px solid var(--gc-ink);
+  background: var(--gc-paper);
+  color: var(--wiki-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 10px;
   font-weight: 700;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
@@ -455,21 +540,21 @@
 .gc-theme .gc-btn-primary {
   background: var(--gc-red);
   color: #FFFFFF;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 10px;
-  box-shadow: 3px 3px 0 var(--gc-ink);
+  box-shadow: 3px 3px 0 var(--gc-shadow);
   font-weight: 700;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 .gc-theme .gc-btn-primary:hover:not(:disabled) {
   opacity: 1;
   transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
 }
 .gc-theme .gc-btn-primary:active:not(:disabled),
 .gc-theme .gc-btn:active:not(:disabled) {
   transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--gc-ink);
+  box-shadow: 1px 1px 0 var(--gc-shadow);
 }
 .gc-theme .gc-btn-primary:disabled {
   background: var(--wiki-bg-2);
@@ -478,7 +563,7 @@
   box-shadow: none;
 }
 .gc-theme .gc-field {
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 8px;
 }
 .gc-theme .gc-field:focus {
@@ -495,9 +580,9 @@
   padding: 16px 20px;
   background: var(--gc-night);
   color: #FFFFFF;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 18px;
-  box-shadow: 4px 4px 0 var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-shadow);
 }
 .gc-roomcode__label {
   font-size: 12px;
@@ -515,7 +600,7 @@
   height: 56px;
   background: var(--gc-yellow);
   color: var(--gc-ink);
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 10px;
   font-family: ui-monospace, monospace;
   font-size: 28px;
@@ -535,9 +620,9 @@
   align-items: center;
   gap: 4px;
   padding: 10px 4px;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--gc-paper);
   text-align: center;
   font-size: 13px;
 }
@@ -556,7 +641,7 @@
   width: 40px;
   height: 40px;
   border-radius: 9999px;
-  border: 2px solid var(--gc-ink);
+  border: 2px solid var(--gc-line);
   background: var(--gc-night);
   color: #FFFFFF;
   font-size: 13px;
@@ -588,7 +673,7 @@
 
 /* 게임 판 틀: 굵은 테두리와 어긋난 그림자 */
 .gc-theme .gc-frame {
-  border: 3px solid var(--gc-ink);
+  border: 3px solid var(--gc-line);
   border-radius: 14px;
-  box-shadow: 5px 5px 0 var(--gc-ink);
+  box-shadow: 5px 5px 0 var(--gc-shadow);
 }

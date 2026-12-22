@@ -302,7 +302,7 @@
   margin: 0 auto;
 }
 .slot:not(.slotGot) canvas {
-  filter: brightness(0) opacity(0.25);
+  filter: var(--gc-silhouette, brightness(0) opacity(0.25));
 }
 .slotName {
   font-size: 13px;

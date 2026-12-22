@@ -160,7 +160,7 @@ export function YutPanel({
                     onClick={() => setSelected(index)}
                     className={`rounded-md border px-3 py-1.5 text-sm font-semibold ${
                       selected === index && myTurn && state.phase === 'move'
-                        ? 'border-[color:var(--wiki-accent)] bg-[color:var(--wiki-accent)] text-[#fff]'
+                        ? 'border-[color:var(--gc-red)] bg-[color:var(--gc-red)] text-[#fff]'
                         : 'border-[color:var(--wiki-rule-strong)] text-[color:var(--wiki-ink)]'
                     }`}
                   >

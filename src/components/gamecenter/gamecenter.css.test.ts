@@ -14,12 +14,22 @@ describe('gamecenter.css 범위', () => {
   it('모든 선택자가 .gc- 로 시작하거나 .gc-theme 안으로 한정된다', () => {
     expect(selectors.length).toBeGreaterThan(0)
     for (const sel of selectors) {
-      expect(sel, sel).toMatch(/^(\.gc-|\[data-section='wiki'\] \.gc-theme )/)
+      expect(sel, sel).toMatch(/^(\.gc-|\[data-section='wiki'\] \.gc-theme |:root\[data-wiki-color='dark'\] \.gc-theme$)/)
     }
   })
 
   it('위키 전역 변수를 :root 에서 덮어쓰지 않는다', () => {
-    expect(css).not.toMatch(/:root/)
+    expect(css).not.toMatch(/:root(?!\[data-wiki-color='dark'\] \.gc-theme)/)
+  })
+
+  it('밝은 색으로 덮어쓴 변수는 다크에서도 모두 다시 정한다', () => {
+    const vars = (selector: string) => {
+      const start = css.indexOf(`${selector} {`)
+      expect(start).toBeGreaterThanOrEqual(0)
+      return [...css.slice(start, css.indexOf('}', start)).matchAll(/(--wiki-[\w-]+):/g)].map((match) => match[1])
+    }
+    const dark = vars(":root[data-wiki-color='dark'] .gc-theme")
+    expect(vars('\n.gc-theme').filter((name) => !dark.includes(name))).toEqual([])
   })
 })
 

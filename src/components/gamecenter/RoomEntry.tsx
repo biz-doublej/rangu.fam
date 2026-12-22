@@ -21,7 +21,7 @@ export function RoomEntry() {
     router.push(`/wiki/game/room/${normalized}`)
   }
 
-  const letters = Array.from({ length: ROOM_CODE_LENGTH }, (_, index) => code.trim().toUpperCase()[index] ?? '')
+  const letters = Array.from({ length: ROOM_CODE_LENGTH }, (_, index) => code.replace(/[^A-Z0-9]/g, '')[index] ?? '')
 
   return (
     <section id="rooms" className="gc-door scroll-mt-24" aria-labelledby="gc-rooms">
@@ -32,24 +32,26 @@ export function RoomEntry() {
         <p className="text-[13px] text-[#4A3A00]">친구가 보낸 {ROOM_CODE_LENGTH}자리 코드를 칸마다 한 글자씩 넣어요.</p>
       </div>
       <form onSubmit={join} className="flex flex-wrap items-center gap-2.5">
-        <div className="gc-slots" aria-hidden>
+        <div className="gc-slots">
           {letters.map((letter, index) => (
-            <span key={index}>{letter}</span>
+            <span key={index} aria-hidden>
+              {letter}
+            </span>
           ))}
+          {/* 실제 입력칸은 투명하게 칸 위에 겹쳐 둔다 */}
+          <input
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value.toUpperCase())
+              setError(null)
+            }}
+            maxLength={ROOM_CODE_LENGTH + 2}
+            aria-label="방 코드"
+            autoCapitalize="characters"
+            autoComplete="off"
+            className="gc-slots__input"
+          />
         </div>
-        <input
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value.toUpperCase())
-            setError(null)
-          }}
-          maxLength={ROOM_CODE_LENGTH + 2}
-          placeholder="방 코드"
-          aria-label="방 코드"
-          autoCapitalize="characters"
-          autoComplete="off"
-          className="w-32 rounded-lg border-2 border-[#1E1A2E] bg-[#fff] px-2.5 py-2 text-center font-mono text-sm tracking-widest text-[#1E1A2E] focus:outline-none"
-        />
         <button type="submit" className="gc-door__enter">
           입장
         </button>
