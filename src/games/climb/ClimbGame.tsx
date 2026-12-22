@@ -26,13 +26,13 @@ const VIEW_H = 640
 const TICK_MS = 1000 / CLIMB_FPS
 const ZONE_SKY = ['#dff1ff', '#d9ecf7', '#e3f6fb', '#e6eefc', '#f3ecfb', '#e0f3f7', '#f9ecec', '#fff3d6']
 const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50 gc-btn'
 const PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 gc-btn-primary'
 const PAD =
   'grid h-16 select-none place-items-center rounded-lg border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] text-[color:var(--wiki-ink)] active:bg-[color:var(--wiki-bg-2)] disabled:opacity-40'
 const INPUT =
-  'w-full rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-1.5 text-sm text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none'
+  'w-full rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-1.5 text-sm text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none gc-field'
 
 type Phase = 'idle' | 'starting' | 'playing' | 'saving' | 'done' | 'failed'
 

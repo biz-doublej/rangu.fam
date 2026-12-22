@@ -19,9 +19,9 @@ import type { YutView } from '@/games/yut/rules'
 import { CHAT_MAX_LENGTH, normalizeRoomCode, type RoomSnapshot } from '@/games/rooms/base'
 
 const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50 gc-btn'
 const PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 gc-btn-primary'
 
 const END_TEXT: Record<string, string> = {
   five: '다섯 알을 이었습니다',
@@ -203,10 +203,16 @@ function RoomView({
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="min-w-0 space-y-4">
-        <div className="wiki-panel flex flex-wrap items-center justify-between gap-3">
+        <div className="gc-roomcode">
           <div>
-            <p className="text-xs text-[color:var(--wiki-ink-muted)]">{room.gameName} 방 코드</p>
-            <p className="font-mono text-2xl font-bold tracking-[0.3em] text-[color:var(--wiki-ink)]">{room.code}</p>
+            <p className="gc-roomcode__label">{room.gameName} 방 코드</p>
+            <div className="gc-roomcode__chars" aria-label={`방 코드 ${room.code}`}>
+              {Array.from(room.code).map((char, index) => (
+                <span key={index} aria-hidden>
+                  {char}
+                </span>
+              ))}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BUTTON} onClick={copyLink}>
@@ -268,19 +274,31 @@ function RoomView({
           <h2 className="text-sm font-semibold text-[color:var(--wiki-ink)]">
             참가자 {room.players.length}/{room.maxPlayers}
           </h2>
-          <ul className="mt-2 space-y-1.5">
+          <ul className="gc-seats mt-3">
             {room.players.map((player) => (
-              <li key={player.userId} className="flex items-center gap-2 text-sm">
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${player.connected ? 'bg-[color:var(--wiki-success)]' : 'bg-[color:var(--wiki-ink-faint)]'}`}
-                  aria-hidden
-                />
-                <span className={`min-w-0 truncate ${player.userId === userId ? 'font-semibold text-[color:var(--wiki-ink)]' : 'text-[color:var(--wiki-ink-soft)]'}`}>
+              <li
+                key={player.userId}
+                className={`gc-seat ${player.userId === userId ? 'gc-seat--me' : ''} ${player.userId === room.hostId ? 'gc-seat--host' : ''} ${player.connected ? '' : 'gc-seat--off'}`}
+              >
+                <span className="gc-seat__avatar" aria-hidden>
+                  {Array.from(player.name).slice(0, 2).join('')}
+                </span>
+                <span className="gc-seat__name">
                   {player.name}
                   {player.userId === userId && ' (나)'}
                 </span>
-                {player.userId === room.hostId && <Crown className="h-3.5 w-3.5 shrink-0 text-[color:var(--wiki-warning)]" aria-label="방장" />}
-                {!player.connected && <span className="shrink-0 text-xs text-[color:var(--wiki-ink-muted)]">연결 끊김</span>}
+                <span className="gc-seat__note">
+                  {player.userId === room.hostId && <Crown className="mr-0.5 inline h-3 w-3" aria-label="방장" />}
+                  {!player.connected ? '연결 끊김' : player.userId === room.hostId ? '방장' : '접속 중'}
+                </span>
+              </li>
+            ))}
+            {Array.from({ length: Math.max(0, room.maxPlayers - room.players.length) }, (_, index) => (
+              <li key={`empty-${index}`} className="gc-seat gc-seat--empty">
+                <span className="gc-seat__avatar" aria-hidden>
+                  +
+                </span>
+                <span className="gc-seat__note">빈 자리</span>
               </li>
             ))}
           </ul>
@@ -321,7 +339,7 @@ function OmokPanel({
   const stone = (color: 'black' | 'white') => (
     <span
       className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border"
-      style={{ background: color === 'black' ? '#1b1b1f' : '#f5f5f2', borderColor: color === 'black' ? '#000' : '#9a9a94' }}
+      style={{ background: color === 'black' ? '#1b1b1f' : '#f5f5f2', borderColor: '#9a9a94' }}
       aria-hidden
     />
   )
@@ -457,7 +475,7 @@ function ChatBox({ room, userId, act }: { room: RoomSnapshot; userId: string | n
           maxLength={CHAT_MAX_LENGTH}
           placeholder="한마디"
           aria-label="채팅 입력"
-          className="min-w-0 flex-1 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-1.5 text-sm text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-1.5 text-sm text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none gc-field"
         />
         <button type="submit" className={BUTTON} aria-label="보내기" disabled={!text.trim()}>
           <Send className="h-4 w-4" aria-hidden />

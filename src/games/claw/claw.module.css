@@ -1,8 +1,8 @@
 /* 인형뽑기 기계 — docs/gamecenter/claw-demo.html 의 모양을 옮긴 것 */
 .stage {
-  --cabinet: #ff4f9a;
-  --cabinet-dark: #c92d73;
-  --trim: #ffe7f2;
+  --cabinet: #2b2350;
+  --cabinet-dark: #1e1a2e;
+  --trim: #ffc531;
   --bulb: #ffd23f;
   --panel: #1d1330;
   display: flex;
@@ -15,13 +15,13 @@
 .cabinet {
   position: relative;
   width: min(460px, 100%);
-  background: linear-gradient(180deg, var(--cabinet) 0%, #ff6fb0 50%, var(--cabinet) 100%);
+  background: linear-gradient(180deg, var(--cabinet) 0%, #3a3160 50%, var(--cabinet) 100%);
   border-radius: 34px 34px 18px 18px;
   padding: 14px 18px 20px;
   box-shadow:
     inset 0 0 0 5px var(--cabinet-dark),
     inset 0 10px 0 5px rgba(255, 255, 255, 0.25),
-    0 18px 36px rgba(60, 20, 60, 0.28);
+    6px 6px 0 #1e1a2e;
   color: #fff;
 }
 
@@ -39,14 +39,14 @@
   font-weight: 900;
   font-size: clamp(28px, 8vw, 38px);
   letter-spacing: 0.02em;
-  color: #fff6c9;
-  text-shadow: 0 0 6px #ffd23f, 0 0 18px #ff8a00, 0 3px 0 #b3005a;
+  color: #ffc531;
+  text-shadow: 0 3px 0 #1e1a2e;
   line-height: 1.1;
 }
 .marqueeSub {
   margin: 4px 0 0;
   font-size: 15px;
-  color: #ffc7e1;
+  color: #cfc8e6;
 }
 .bulbs {
   position: absolute;
@@ -302,7 +302,7 @@
   margin: 0 auto;
 }
 .slot:not(.slotGot) canvas {
-  filter: brightness(0) opacity(0.25);
+  filter: var(--gc-silhouette, brightness(0) opacity(0.25));
 }
 .slotName {
   font-size: 13px;

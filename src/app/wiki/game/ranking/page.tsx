@@ -52,7 +52,7 @@ function recordText(game: Game, entry: Entry): { main: string; detail: string } 
 const toggle = (active: boolean) =>
   `rounded-md px-3 py-1.5 text-sm ${
     active
-      ? 'bg-[color:var(--wiki-accent)] font-medium text-[#fff]'
+      ? 'bg-[color:var(--gc-red)] font-medium text-[#fff]'
       : 'border border-[color:var(--wiki-rule-strong)] text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)]'
   }`
 
