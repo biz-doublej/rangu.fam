@@ -1,4 +1,4 @@
-export type Section = 'rangu' | 'archive' | 'wiki' | 'admin' | 'member'
+export type Section = 'rangu' | 'archive' | 'wiki' | 'admin' | 'member' | 'league'
 
 const WIKI_HOSTNAMES = new Set(['irang.wiki', 'www.irang.wiki'])
 
@@ -11,6 +11,8 @@ export function detectSection(
   hostname: string | undefined,
   archiveMode: boolean
 ): Section {
+  // 대회 페이지는 두 도메인에서 같은 화면이므로 호스트보다 먼저 본다.
+  if (pathname === '/league' || pathname?.startsWith('/league/')) return 'league'
   const isHostShared = ['/settings', '/admin'].some(
     (prefix) => pathname === prefix || Boolean(pathname?.startsWith(`${prefix}/`))
   )

@@ -25,4 +25,12 @@ describe('detectSection', () => {
     expect(detectSection('/m/jaewon', undefined, true)).toBe('member')
     expect(detectSection(null, undefined, true)).toBe('rangu')
   })
+
+  it('opens the league as its own section on every host', () => {
+    expect(detectSection('/league', 'irang.wiki', true)).toBe('league')
+    expect(detectSection('/league/matches', 'rangu-fam.com', true)).toBe('league')
+    expect(detectSection('/league/teams/a', undefined, false)).toBe('league')
+    expect(detectSection('/leagues', 'irang.wiki', true)).toBe('wiki')
+    expect(detectSection('/leagues', 'rangu-fam.com', true)).toBe('rangu')
+  })
 })

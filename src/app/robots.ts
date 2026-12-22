@@ -11,6 +11,7 @@ export default function robots(): MetadataRoute.Robots {
           '/admin/',
           '/auth/',
           '/settings/',
+          '/league/admin',
           '/m/', // 멤버 페이지는 서브도메인으로만 노출
         ],
       },
