@@ -143,11 +143,14 @@ export function blockText(block: Block): string {
 export function documentLinks(content: string): InlineLink[] {
   const parsed = parseDocument(content)
   const links: InlineLink[] = []
+  const counted = new Set<string>()
   walkBlocks(parsed.blocks, (block) => {
+    if (block.type === 'footnote-def') counted.add(block.text.match(/^\[\*(\d+)\]/)?.[1] ?? '')
     for (const source of blockSources(block).links) links.push(...inlineLinks(parseInline(source)))
   })
-  // 그 자리 각주의 내용 안 링크
-  for (const note of [...parsed.footnotes.inline, ...Object.values(parsed.footnotes.definitions)]) {
+  // 그 자리 각주의 내용 안 링크 (따로 적은 줄은 위에서 이미 셌다)
+  const notes = Object.entries(parsed.footnotes.definitions).filter(([key]) => !counted.has(key))
+  for (const note of [...parsed.footnotes.inline, ...notes.map(([, body]) => body)]) {
     links.push(...inlineLinks(parseInline(note)))
   }
   return links
