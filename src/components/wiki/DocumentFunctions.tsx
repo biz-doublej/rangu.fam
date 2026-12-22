@@ -5,10 +5,13 @@ import {
   AlignLeft,
   BarChart3,
   Calculator,
+  CalendarClock,
   Clock,
   Hash,
   Layers,
+  Link2,
   ListChecks,
+  ListTree,
   Repeat,
   Search,
   Sparkles,
@@ -16,6 +19,9 @@ import {
   Tags
 } from 'lucide-react'
 import { revealWikiElement } from '@/lib/wikiHeadings'
+import { resolveWikiLink } from '@/lib/wiki/links'
+import { documentHeadings, documentLinks } from '@/lib/wiki/parser/document'
+import { headingSlug } from '@/lib/wiki/slug'
 import {
   auditLinks,
   auditTables,
@@ -26,6 +32,7 @@ import {
   sanitizeWikiText,
   splitSections,
   splitSentences,
+  staleTimeWords,
   topTerms
 } from './documentText'
 
@@ -83,6 +90,14 @@ function escapeRegExp(value: string) {
 const MATCH_LIMIT = 8
 function limitNote(total: number) {
   return total > MATCH_LIMIT ? ` (상위 ${MATCH_LIMIT}개만 표시)` : ''
+}
+
+const lengthWithoutSpaces = (text: string) => text.replace(/\s/g, '').length
+
+/** 긴 구절은 앞 여덟 어절만 보여 주고 전체 길이를 적는다 */
+function shortenPhrase(phrase: string) {
+  const words = phrase.split(' ')
+  return words.length > 8 ? `"${words.slice(0, 8).join(' ')}…"(${words.length}어절)` : `"${phrase}"`
 }
 
 /** 한국어 기준 읽기 속도 — 공백을 뺀 글자 기준 분당 500자 */
@@ -202,23 +217,24 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
     run: (ctx) => {
       const sections = splitSections(ctx.rawContent)
       if (sections.length === 0) return { summary: '문단 제목이 없는 문서입니다.' }
-      const sizes = sections.map((section, index) => ({
-        title: section.title,
-        anchor: ctx.headings[index]?.anchor,
-        length: sanitizeWikiText(section.body).replace(/\s/g, '').length,
-        hasChildren: section.hasChildren,
-      }))
+      const sizes = sections.map((section, index) => {
+        const length = lengthWithoutSpaces(sanitizeWikiText(section.body))
+        return {
+          title: section.title,
+          anchor: ctx.headings[index]?.anchor,
+          length,
+          // 하위 문단만 품은 제목(예: == 활동 == 아래 === 2026년 ===)과 그림·코드만 있는 섹션은 글자가 없어도 정상이다
+          empty: length === 0 && !section.hasChildren && !section.hasMedia,
+        }
+      })
       const average = sizes.reduce((sum, section) => sum + section.length, 0) / sizes.length
-      // 하위 문단만 품은 제목(예: == 활동 == 아래 === 2026년 ===)은 비어 있어도 정상이다
-      const flagged = sizes.filter(
-        (section) => (section.length === 0 && !section.hasChildren) || section.length > average * 3
-      )
+      const flagged = sizes.filter((section) => section.empty || section.length > average * 3)
       const longest = [...sizes].sort((a, b) => b.length - a.length)[0]
       return {
         summary: `${sizes.length}개 섹션, 평균 ${Math.round(average).toLocaleString()}자. 비어 있거나 지나치게 긴 섹션 ${flagged.length}개.${limitNote(flagged.length)}`,
         metrics: [
           { label: '가장 긴 섹션', value: `${longest.title} (${longest.length.toLocaleString()}자)` },
-          { label: '빈 섹션', value: sizes.filter((section) => section.length === 0 && !section.hasChildren).length.toLocaleString() }
+          { label: '빈 섹션', value: sizes.filter((section) => section.empty).length.toLocaleString() }
         ],
         matches: flagged.slice(0, MATCH_LIMIT).map((section) => ({
           label: `${section.title} · ${section.length ? `${section.length.toLocaleString()}자` : '비어 있음'}`,
@@ -268,10 +284,10 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
       // 줄바꿈을 남긴 글로 나눠야 마침표 없이 끝나는 목록·표 줄이 한 문장으로 뭉치지 않는다
       const sentences = splitSentences(sanitizeWikiText(ctx.rawContent, { keepLines: true }))
       if (sentences.length === 0) return { summary: '분석할 문장이 없습니다.' }
-      const long = sentences.filter((sentence) => sentence.replace(/\s/g, '').length > limit)
-      const average = Math.round(sentences.reduce((sum, sentence) => sum + sentence.length, 0) / sentences.length)
+      const long = sentences.filter((sentence) => lengthWithoutSpaces(sentence) > limit)
+      const average = Math.round(sentences.reduce((sum, sentence) => sum + lengthWithoutSpaces(sentence), 0) / sentences.length)
       return {
-        summary: `${sentences.length.toLocaleString()}문장 중 ${long.length.toLocaleString()}개가 ${limit}자를 넘습니다 (평균 ${average}자).${limitNote(long.length)}`,
+        summary: `${sentences.length.toLocaleString()}문장 중 ${long.length.toLocaleString()}개가 공백을 빼고 ${limit}자를 넘습니다 (평균 ${average}자).${limitNote(long.length)}`,
         metrics: [
           { label: '긴 문장 비율', value: `${((long.length / sentences.length) * 100).toFixed(1)}%` }
         ],
@@ -335,12 +351,87 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
         return { summary: `눈에 띄게 반복된 표현이 없습니다.${note}` }
       }
       const matches = [
-        ...passages.map((item) => ({ label: `구절 "${item.phrase}…" · ${item.count}번` })),
-        ...phrases.map((item) => ({ label: `"${item.phrase}" · ${item.count}회` }))
+        ...passages.map((item) => ({ label: `구절 ${shortenPhrase(item.phrase)} · ${item.count}번` })),
+        ...phrases.map((item) => ({ label: `${shortenPhrase(item.phrase)} · ${item.count}회` }))
       ]
       return {
         summary: `3번 이상 쓴 표현 ${phrases.length}개, 두 번 이상 똑같이 나온 긴 구절 ${passages.length}개.${limitNote(matches.length)}${note}`,
         matches: matches.slice(0, MATCH_LIMIT)
+      }
+    }
+  },
+  {
+    id: 'section-links',
+    label: '문단 링크 점검',
+    description: '이 문서 안 문단으로 가는 링크([[#문단]]) 중 없는 문단을 가리키는 것을 찾습니다. 틀이 만든 제목은 알지 못합니다.',
+    icon: Link2,
+    run: (ctx) => {
+      const anchors = new Set([...ctx.headings, ...documentHeadings(ctx.rawContent)].map((heading) => heading.anchor))
+      const links = documentLinks(ctx.rawContent).flatMap((link) => {
+        if (link.type !== 'link') return []
+        const to = resolveWikiLink(link.target, ctx.title)
+        if (to.kind === 'section') return [{ raw: link.target, anchor: to.anchor }]
+        if (to.kind === 'page' && to.section && to.title === ctx.title) {
+          return [{ raw: link.target, anchor: headingSlug(to.section) || 'section' }]
+        }
+        return []
+      })
+      if (links.length === 0) return { summary: '이 문서 안 문단으로 가는 링크가 없습니다.' }
+      const broken = links.filter((link) => !anchors.has(link.anchor))
+      return {
+        summary: broken.length
+          ? `문단 링크 ${links.length}개 중 ${broken.length}개가 없는 문단을 가리킵니다.${limitNote(broken.length)}`
+          : `문단 링크 ${links.length}개가 모두 있는 문단을 가리킵니다.`,
+        matches: broken.slice(0, MATCH_LIMIT).map((link) => ({ label: `[[${link.raw}]]` }))
+      }
+    }
+  },
+  {
+    id: 'heading-outline',
+    label: '제목 구조 점검',
+    description: '단계를 건너뛴 제목(== 다음 ====)과 똑같이 반복된 제목을 찾아 바로 이동합니다.',
+    icon: ListTree,
+    run: (ctx) => {
+      if (ctx.headings.length === 0) return { summary: '문단 제목이 없는 문서입니다.' }
+      const seen = new Set<string>()
+      const problems = ctx.headings.flatMap((heading, index) => {
+        const previous = ctx.headings[index - 1]
+        const key = heading.title.trim()
+        const notes = [
+          previous && heading.level > previous.level + 1 ? `${previous.level}→${heading.level}단계 건너뜀` : '',
+          seen.has(key) ? '같은 제목 반복' : ''
+        ].filter(Boolean)
+        seen.add(key)
+        return notes.length ? [{ label: `${heading.title} · ${notes.join(', ')}`, anchor: heading.anchor }] : []
+      })
+      return {
+        summary: problems.length
+          ? `제목 ${ctx.headings.length}개 중 ${problems.length}개를 확인해 보세요.${limitNote(problems.length)}`
+          : `제목 ${ctx.headings.length}개의 단계와 이름에 문제가 없습니다.`,
+        matches: problems.slice(0, MATCH_LIMIT)
+      }
+    }
+  },
+  {
+    id: 'stale-time',
+    label: '시점 표현 점검',
+    description: '"현재", "최근", "올해"처럼 시간이 지나면 틀려지는 표현을 섹션별로 찾습니다. "2026년 현재"처럼 날짜를 밝힌 것은 뺍니다.',
+    icon: CalendarClock,
+    run: (ctx) => {
+      // 첫 제목 앞의 도입부도 보도록 제목을 하나 붙인다 — 그래서 목차 번호는 하나씩 밀린다
+      const hits = splitSections(`== 도입부 ==\n${ctx.rawContent}`).flatMap((section, index) => {
+        const words = staleTimeWords(sanitizeWikiText(section.body))
+        if (words.length === 0) return []
+        return [{
+          label: `${section.title} · ${[...new Set(words)].join(', ')} (${words.length}회)`,
+          anchor: index > 0 ? ctx.headings[index - 1]?.anchor : undefined
+        }]
+      })
+      return {
+        summary: hits.length
+          ? `시점이 흐려지는 표현이 섹션 ${hits.length}곳에 있습니다.${limitNote(hits.length)}`
+          : '시점이 흐려지는 표현이 없습니다.',
+        matches: hits.slice(0, MATCH_LIMIT)
       }
     }
   }
@@ -441,7 +532,9 @@ export function DocumentFunctionsPanel({
       lines.push(...result.matches.map(m => `- ${m.label}`))
     }
     try {
-      await navigator.clipboard?.writeText(lines.join('\n'))
+      // http 로 열면 clipboard 가 없다 — 조용히 넘어가면 복사된 줄 안다
+      if (!navigator.clipboard) throw new Error('clipboard unavailable')
+      await navigator.clipboard.writeText(lines.join('\n'))
       setFeedback('결과를 복사했습니다.')
     } catch {
       setFeedback('클립보드 복사에 실패했습니다.')

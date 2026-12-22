@@ -53,6 +53,13 @@ describe('parseBlocks', () => {
       types('[[목차]]\n[[목차:접기]]\n[[각주]]\n[clearfix]\n{{role:admin}}\n분류: 가 | 나\n[이미지:/a.png]\n[[파일:/b.png|300px]]\n---\n***\n[*1] 따로 적은 각주 내용')
     ).toEqual(['toc', 'toc', 'footnotes', 'clearfix', 'role', 'category-line', 'image', 'file', 'rule', 'rule', 'footnote-def'])
   })
+
+  it('hides only the footnote lines that really become footnotes', () => {
+    // 각주로 등록되지 않는 줄을 숨기면 내용이 본문에도 각주 목록에도 없게 된다
+    expect(types('[*1]공백없는 각주 내용')).toEqual(['paragraph'])
+    expect(types('본문\n[*가] 이름 각주 내용이다')).toEqual(['paragraph', 'paragraph'])
+    expect(types('[*1] 짧음')).toEqual(['footnote-def'])
+  })
 })
 
 describe('parseInline', () => {
