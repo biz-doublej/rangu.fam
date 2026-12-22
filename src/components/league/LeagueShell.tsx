@@ -12,6 +12,7 @@ const TABS = [
   { href: '/league/matches', label: '경기' },
   { href: '/league/teams', label: '팀' },
   { href: '/league/predict', label: '예측' },
+  { href: '/league/clips', label: '클립' },
   { href: '/league/board', label: '응원' },
 ]
 const COLOR_KEY = 'irang-league-color'

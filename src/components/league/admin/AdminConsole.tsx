@@ -21,6 +21,7 @@ interface Overview {
   playerLinks: Array<{ id: string; riotGameName: string | null; riotTagLine: string | null }>
   clips: ClipView[]
   markets: MarketView[]
+  riotEnabled: boolean
 }
 
 const SEASON_STATUS_OPTIONS = [
@@ -196,8 +197,16 @@ function TeamsTab({ data, save }: TabProps) {
     const link = data.playerLinks.find((item) => item.id === player.id)
     return { nickname: player.nickname, role: player.role, teamId: player.teamId, riotGameName: link?.riotGameName ?? '', riotTagLine: link?.riotTagLine ?? '', isCaptain: player.isCaptain }
   }
+  const [tierResult, setTierResult] = useState('')
+  const readTiers = async () => {
+    const result = await callLeague<{ updated: number; missing: string[] }>('admin/tiers', 'POST', { seasonId: season.id })
+    if (result.error) return result.error
+    setTierResult(`${result.updated}명을 새로 읽었습니다.${result.missing?.length ? ` 찾지 못한 Riot ID: ${result.missing.join(', ')}` : ''}`)
+    return undefined
+  }
   return (
     <div className="lg-stack">
+      {data.riotEnabled && <div className="lg-actions"><ActionButton label="Riot 티어 읽기" onAction={readTiers} /><span className="lg-small lg-muted">{tierResult || '하루에 한 번만 새로 읽습니다.'}</span></div>}
       {teams.length < 3 && (
         <details className="lg-panel" open={teams.length === 0}>
           <summary>팀 추가</summary>

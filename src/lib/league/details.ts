@@ -17,6 +17,7 @@ import type { ClipProvider, GoldPoint, MarketKind, MarketOption, MarketStatus, M
 export interface DraftView { order: number; side: Side; type: 'ban' | 'pick'; championKey: string; playerId: string | null }
 export interface GameDetail {
   id: string
+  matchId: string
   gameNo: number
   blueTeamId: string
   redTeamId: string
@@ -33,8 +34,9 @@ export interface GameDetail {
   stats: Array<StatLine & { teamId: string }>
 }
 
-export async function readGames(matchId: string, db = getDb()): Promise<GameDetail[]> {
-  const games = await db.select().from(leagueGames).where(eq(leagueGames.matchId, matchId)).orderBy(asc(leagueGames.gameNo))
+export async function readGames(matchIds: string[], db = getDb()): Promise<GameDetail[]> {
+  if (!matchIds.length) return []
+  const games = await db.select().from(leagueGames).where(inArray(leagueGames.matchId, matchIds)).orderBy(asc(leagueGames.gameNo))
   if (!games.length) return []
   const ids = games.map((game) => game.id)
   const [draft, stats] = await Promise.all([
@@ -42,14 +44,14 @@ export async function readGames(matchId: string, db = getDb()): Promise<GameDeta
     db.select().from(leaguePlayerStats).where(inArray(leaguePlayerStats.gameId, ids)),
   ])
   return games.map((game) => ({
-    id: game.id, gameNo: game.gameNo, blueTeamId: game.blueTeamId, redTeamId: game.redTeamId, winnerTeamId: game.winnerTeamId, durationSec: game.durationSec,
+    id: game.id, matchId: game.matchId, gameNo: game.gameNo, blueTeamId: game.blueTeamId, redTeamId: game.redTeamId, winnerTeamId: game.winnerTeamId, durationSec: game.durationSec,
     blueKills: game.blueKills, redKills: game.redKills, blueGold: game.blueGold, redGold: game.redGold,
     objectives: game.objectives, goldTimeline: game.goldTimeline, screenshotUrl: game.screenshotUrl,
     draft: draft.filter((row) => row.gameId === game.id).map(({ order, side, type, championKey, playerId }) => ({ order, side: side as Side, type: type as 'ban' | 'pick', championKey, playerId })),
     stats: stats.filter((row) => row.gameId === game.id).map(({ playerId, teamId, championKey, kills, deaths, assists, cs, gold, damage, visionScore }) => ({ playerId, teamId, championKey, kills, deaths, assists, cs, gold, damage, visionScore })),
   }))
 }
-export const loadGames = unstable_cache((matchId: string) => readGames(matchId), ['league-games'], { revalidate: 30, tags: [LEAGUE_TAG] })
+export const loadGames = unstable_cache((matchIds: string[]) => readGames(matchIds), ['league-games'], { revalidate: 30, tags: [LEAGUE_TAG] })
 
 // ── POG·클립 ──────────────────────────────────────────────────────
 export interface ClipView { id: string; title: string; url: string; provider: ClipProvider; matchId: string | null; playerId: string | null }

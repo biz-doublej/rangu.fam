@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { setsToWin } from '@/lib/league/bracket'
 import type { MarketView } from '@/lib/league/details'
 import { MARKET_KINDS, MARKET_LABEL, type MatchView, type TeamView } from '@/lib/league/types'
+import { callLeague } from '@/components/league/client'
 import { findTeam } from '@/components/league/team'
 import { ActionButton, type Save } from './AdminConsole'
 
@@ -27,6 +28,7 @@ export function MatchControls({ match, teams, save }: { match: MatchView; teams:
         {active && <ActionButton label="경기 취소" danger confirm="이 경기를 취소할까요? 걸린 포인트는 모두 돌려줍니다." onAction={() => setStatus('canceled')} />}
         <ActionButton label="삭제" danger confirm="이 경기와 세트 기록을 지울까요? 되돌릴 수 없습니다." onAction={() => save(`admin/matches/${match.id}`, 'DELETE')} />
       </div>
+      {match.status === 'done' && <WikiDraft matchId={match.id} />}
       {active && paired && (
         <div className="lg-actions">
           {Array.from({ length: nextGame }, (_, index) => index + 1).map((no) => <Link key={no} className="lg-btn lg-btn--sm" href={`/league/admin/matches/${match.id}/games/${no}`}>{no}세트 {match.games.some((game) => game.gameNo === no) ? '고치기' : '입력'}</Link>)}
@@ -43,6 +45,35 @@ export function MatchControls({ match, teams, save }: { match: MatchView; teams:
             onAction={() => save(`admin/matches/${match.id}/finalize`, 'POST', manual ? { scoreBlue: Number(score.blue || 0), scoreRed: Number(score.red || 0) } : {})} />
         </div>
       )}
+    </div>
+  )
+}
+
+/** 위키 문서 초안을 보여준다. 자동으로 저장하지 않으며, 운영진이 확인하고 위키 편집기에 붙여 넣는다. */
+function WikiDraft({ matchId }: { matchId: string }) {
+  const [draft, setDraft] = useState<{ title: string; content: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const load = async () => {
+    const result = await callLeague<{ title: string; content: string }>(`admin/matches/${matchId}/wiki-draft`)
+    if (result.error) return result.error
+    setDraft({ title: result.title!, content: result.content! })
+    return undefined
+  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(draft!.content)
+      setCopied(true)
+      return undefined
+    } catch {
+      return '복사하지 못했습니다. 아래 내용을 직접 선택해 복사해 주세요.'
+    }
+  }
+  if (!draft) return <div className="lg-actions"><ActionButton label="위키 문서 초안 만들기" onAction={load} /></div>
+  return (
+    <div className="lg-stack">
+      <div className="lg-actions"><strong>{draft.title}</strong><ActionButton label={copied ? '복사했습니다' : '초안 복사'} main onAction={copy} /><a className="lg-btn lg-btn--sm" href={`/wiki/${encodeURIComponent(draft.title)}`} target="_blank" rel="noopener noreferrer">위키 문서 열기</a></div>
+      <p className="lg-small lg-muted" style={{ margin: 0 }}>초안을 복사한 뒤 위키 문서를 열어 편집 칸에 붙여 넣고, 내용을 확인해 저장하세요.</p>
+      <textarea className="lg-input lg-num" rows={8} readOnly value={draft.content} aria-label="위키 문서 초안" />
     </div>
   )
 }

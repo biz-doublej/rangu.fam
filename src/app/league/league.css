@@ -236,3 +236,21 @@ button.lg-market__option:hover { border-color:var(--wiki-ink-muted); }
 .lg-entry th { font-size:.75rem; font-weight:500; color:var(--wiki-ink-muted); text-align:left; padding:2px 4px; }
 .lg-entry td { padding:2px 4px; }
 .lg-entry td.n { width:78px; }
+
+/* 상대 전적·챔피언·골드 차이 */
+.lg-h2h { display:grid; gap:8px; padding:14px 16px; }
+.lg-h2h + .lg-h2h { border-top:1px solid var(--wiki-rule); }
+.lg-h2h__teams { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; }
+.lg-h2h__right { flex-direction:row-reverse; }
+.lg-h2h__bar { display:flex; gap:2px; height:6px; }
+.lg-h2h__bar span { background:var(--team); border-radius:2px; }
+.lg-champlist { list-style:none; margin:0; padding:4px 0; }
+.lg-champlist li { display:flex; align-items:center; gap:12px; padding:6px 14px; }
+.lg-champlist li > :last-child { margin-left:auto; }
+.lg-gold { padding:14px 16px 10px; }
+.lg-gold__plot { position:relative; touch-action:pan-y; cursor:crosshair; }
+.lg-gold__plot svg { display:block; width:100%; height:100%; }
+.lg-gold__side { position:absolute; left:0; font-size:.75rem; color:var(--wiki-ink-muted); pointer-events:none; }
+.lg-gold__dot { position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--wiki-ink); box-shadow:0 0 0 2px var(--wiki-panel); pointer-events:none; }
+.lg-gold__axis { display:flex; justify-content:space-between; gap:12px; padding-top:6px; font-size:.75rem; color:var(--wiki-ink-muted); }
+.lg-gold__axis strong { color:var(--wiki-ink); font-size:.8125rem; }

@@ -17,7 +17,7 @@ export default async function LeagueGameEntryPage({ params }: { params: { id: st
   const seasonId = isUuid(params.id) ? await readMatchSeason(params.id) : null
   const viewer = await getLeagueViewer(seasonId)
   if (!viewer?.isAdmin) return <p className="lg-empty">대회 운영진만 볼 수 있습니다.</p>
-  const [bundle, games, champions] = await Promise.all([seasonId ? readBundle(seasonId) : null, seasonId ? readGames(params.id) : [], loadChampions()])
+  const [bundle, games, champions] = await Promise.all([seasonId ? readBundle(seasonId) : null, seasonId ? readGames([params.id]) : [], loadChampions()])
   const match = bundle?.matches.find((item) => item.id === params.id)
   const gameNo = Number(params.no)
   if (!bundle || !match || !Number.isInteger(gameNo) || gameNo < 1 || gameNo > match.bestOf) notFound()

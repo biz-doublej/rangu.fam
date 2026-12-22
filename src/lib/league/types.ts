@@ -28,6 +28,9 @@ export const MARKET_LABEL: Record<MarketKind, string> = {
   winner: '승리 팀', first_blood: '첫 킬 팀 (1세트)', duration_30: '1세트 30분 이상', score: '세트 스코어',
 }
 
+export const matchTitle = (match: Pick<MatchView, 'label' | 'stage' | 'round'>) =>
+  match.label || (match.stage === 'regular' ? `예선 ${match.round}경기` : match.stage === 'event' ? `이벤트 ${match.round}경기` : STAGE_LABEL[match.stage])
+
 /** 동점일 때 차례로 보는 기준 */
 export type Tiebreaker = 'set_diff' | 'head_to_head' | 'avg_duration' | 'manual'
 export const TIEBREAKERS: Tiebreaker[] = ['set_diff', 'head_to_head', 'avg_duration', 'manual']
