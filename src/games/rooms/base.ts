@@ -105,6 +105,8 @@ export interface RoomSnapshot {
   lastResult: MatchResult | null
   lastRewards: Record<string, number> | null
   round: number
+  /** 로비의 열린 방 목록에 보이는지 */
+  listed: boolean
   serverNow: number
 }
 
@@ -157,6 +159,8 @@ export class Room<S = any, A = any> {
   state: S | null = null
   chat: ChatMessage[] = []
   round = 0
+  /** 로비의 열린 방 목록에 보이는지 (방장이 끄면 코드를 아는 사람만 들어온다) */
+  listed = true
   matchId: string | null = null
   lastResult: MatchResult | null = null
   lastRewards: Record<string, number> | null = null
@@ -225,6 +229,14 @@ export class Room<S = any, A = any> {
       if (next) this.hostId = next.userId
     }
     if (this.players.every((player) => !player.connected)) this.emptySince = this.emptySince ?? now
+  }
+
+  /** 로비 목록에 보일지 방장이 정한다. */
+  setListed(userId: string, listed: boolean): Outcome {
+    if (!this.has(userId)) return fail('not_in_room')
+    if (userId !== this.hostId) return fail('not_host')
+    this.listed = listed
+    return { ok: true }
   }
 
   /** 시작해도 되는 사람·상태인지 (자료를 받아오기 전에 먼저 확인한다) */
@@ -345,6 +357,7 @@ export class Room<S = any, A = any> {
       lastResult: this.lastResult,
       lastRewards: this.lastRewards,
       round: this.round,
+      listed: this.listed,
       serverNow: now,
     }
   }

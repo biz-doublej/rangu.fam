@@ -187,6 +187,40 @@ test('방 만들기 → 코드로 입장 → 오목 한 판 → 서명된 결과
   assert.equal(rt.rooms.size, 0)
 })
 
+test('열린 방 목록: 전용 토큰으로만 읽고, 숨긴 방은 본인에게만 보인다', async () => {
+  const rooms = async (userId: string, audience = 'game-rt-rooms') => {
+    const auth = jwt.sign({ userId }, JWT_SECRET, { expiresIn: 60, audience })
+    const response = await fetch(`${rtUrl}/rooms`, { headers: { authorization: `Bearer ${auth}` } })
+    return { status: response.status, body: (await response.json()) as any }
+  }
+  assert.equal((await fetch(`${rtUrl}/rooms`)).status, 401)
+  // 브라우저가 받는 접속 토큰으로는 읽을 수 없고, 목록 토큰으로는 접속할 수 없다
+  assert.equal((await rooms(USER_C.userId, 'game-rt')).status, 401)
+  await assert.rejects(client(USER_C, jwt.sign(USER_C, JWT_SECRET, { audience: 'game-rt-rooms' })), /unauthorized/)
+
+  const a = await client(USER_A)
+  const b = await client(USER_B)
+  const { code } = await a.emit('room:create', { game: 'omok' })
+  const listed = await rooms(USER_C.userId)
+  assert.deepEqual(listed.body.rooms, [
+    { code, game: 'omok', phase: 'lobby', hostName: '가', players: 1, maxPlayers: 2, mine: false, joinable: true },
+  ])
+  assert.equal(JSON.stringify(listed.body).includes(USER_A.userId), false)
+
+  await b.emit('room:join', { code })
+  assert.equal((await rooms(USER_C.userId)).body.rooms[0].joinable, false)
+  assert.deepEqual(await b.emit('room:visibility', { listed: false }), { ok: false, error: '방장만 할 수 있습니다.' })
+  assert.equal((await a.emit('room:visibility', { listed: 'no' })).ok, false)
+  assert.equal((await a.emit('room:visibility', { listed: false })).ok, true)
+  await b.until((s) => s?.listed === false)
+  assert.deepEqual((await rooms(USER_C.userId)).body.rooms, [])
+  assert.equal((await rooms(USER_B.userId)).body.rooms[0].mine, true)
+
+  await a.emit('room:leave')
+  await b.emit('room:leave')
+  assert.deepEqual((await rooms(USER_A.userId)).body.rooms, [])
+})
+
 test('끊겼다 다시 접속하면 같은 판으로 돌아온다', async () => {
   const a = await client(USER_A)
   const b = await client(USER_B)

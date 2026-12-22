@@ -3,6 +3,7 @@ import { createServer, type Server as HttpServer } from 'http'
 import jwt from 'jsonwebtoken'
 import { Server, type Socket } from 'socket.io'
 import { Room, generateRoomCode, normalizeRoomCode, type RoomUser } from '../../../src/games/rooms/base'
+import { listRooms } from '../../../src/games/rooms/list'
 import { findRoomGame } from '../../../src/games/rooms/registry'
 import type { GameDataFetcher, Reporter } from './report'
 
@@ -49,10 +50,27 @@ export function createRtServer(opts: RtServerOptions): RtServer {
   /** 자료를 받아 오는 중인 방 (시작 버튼을 여러 번 눌러도 한 번만 시작되게) */
   const starting = new Set<string>()
 
+  /** 방 목록 조회 토큰(본 서버가 서명, 접속 토큰과 audience 가 다르다)을 확인하고 보는 사람의 id 를 돌려준다. */
+  function verifyRoomsToken(header: string | undefined): string | null {
+    try {
+      const token = header?.startsWith('Bearer ') ? header.slice(7) : ''
+      const payload = jwt.verify(token, opts.jwtSecret, { audience: 'game-rt-rooms' }) as { userId?: string }
+      return payload.userId || null
+    } catch {
+      return null
+    }
+  }
+
   const http = createServer((request, response) => {
     if (request.url === '/' || request.url === '/healthz') {
       response.writeHead(200, { 'content-type': 'application/json' })
       response.end(JSON.stringify({ ok: true, rooms: rooms.size, sockets: sockets.size }))
+      return
+    }
+    if (request.method === 'GET' && request.url === '/rooms') {
+      const viewerId = verifyRoomsToken(request.headers.authorization)
+      response.writeHead(viewerId ? 200 : 401, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      response.end(JSON.stringify(viewerId ? { rooms: listRooms(rooms.values(), viewerId) } : { error: 'unauthorized' }))
       return
     }
     response.writeHead(404)
@@ -190,6 +208,15 @@ export function createRtServer(opts: RtServerOptions): RtServer {
       }
       socket.emit('room:state', null)
       ack({ ok: true })
+    })
+
+    socket.on('room:visibility', (payload: { listed?: unknown }, ack: Ack = noop) => {
+      const room = current()
+      if (!room) return ack({ ok: false, error: '방에 들어가 있지 않습니다.' })
+      if (typeof payload?.listed !== 'boolean') return ack({ ok: false, error: '요청 형식이 올바르지 않습니다.' })
+      const outcome = room.setListed(user.userId, payload.listed)
+      ack(outcome)
+      if (outcome.ok) broadcast(room)
     })
 
     socket.on('room:start', async (payload: { options?: unknown } | undefined, ack: Ack = noop) => {

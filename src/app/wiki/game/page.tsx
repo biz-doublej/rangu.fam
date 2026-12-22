@@ -6,10 +6,12 @@ import { GamecenterFrame, formatPoints } from '@/components/gamecenter/Gamecente
 import { LobbyBuilding } from '@/components/gamecenter/LobbyBuilding'
 import { RoomEntry } from '@/components/gamecenter/RoomEntry'
 import { gcPost, useGamecenterMe } from '@/components/gamecenter/useGamecenterMe'
+import { useOpenRooms } from '@/components/gamecenter/useOpenRooms'
 import { gaugeSegments, stampStates } from '@/lib/gamecenter/lobby'
 
 export default function GamecenterLobbyPage() {
   const { me, error, loading, reload } = useGamecenterMe()
+  const openRooms = useOpenRooms(Boolean(me))
   const [checkingIn, setCheckingIn] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
 
@@ -107,7 +109,7 @@ export default function GamecenterLobbyPage() {
             </div>
           </section>
 
-          <LobbyBuilding>
+          <LobbyBuilding openRooms={openRooms}>
             <RoomEntry />
           </LobbyBuilding>
         </div>
