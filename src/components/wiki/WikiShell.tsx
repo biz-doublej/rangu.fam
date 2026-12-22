@@ -165,7 +165,7 @@ const SITE_MENU_ITEMS: SiteMenuItem[] = [
   {
     key: 'league',
     label: '대회',
-    subtitle: 'LoL 3파전 매치센터',
+    subtitle: '작업공작소 리그컵',
     href: '/league',
     icon: Swords,
     matchPaths: [/^\/league/],

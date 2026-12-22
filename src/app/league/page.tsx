@@ -4,7 +4,7 @@ import { CheerItem } from '@/components/league/CheerWall'
 import { LiveRefresh } from '@/components/league/LiveRefresh'
 import { ClipCard } from '@/components/league/clips'
 import { StandingsPanel } from '@/components/league/StandingsPanel'
-import { MatchCard, MatchHero, matchTitle } from '@/components/league/matches'
+import { FinalResult, MatchCard, MatchHero, matchTitle } from '@/components/league/matches'
 import { NotReady } from '@/components/league/NotReady'
 import { TeamMark, teamStyle } from '@/components/league/team'
 import { computeOverall } from '@/lib/league/standings'
@@ -29,6 +29,7 @@ export default async function LeagueHomePage() {
     <>
       <LiveRefresh enabled={needsPolling(matches)} />
       <h1 className="sr-only">{season.name}</h1>
+      <FinalResult bundle={bundle} />
       {featured
         ? <MatchHero teams={teams} match={featured} heading={<strong>{featured.status === 'done' ? '최근 경기' : '다음 경기'}</strong>} />
         : <p className="lg-empty">아직 등록된 경기가 없습니다.</p>}

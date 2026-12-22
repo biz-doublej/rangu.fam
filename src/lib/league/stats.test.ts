@@ -10,8 +10,8 @@ const game = (blueTeamId: string, redTeamId: string, draft: string[], stats: Sta
 })
 
 describe('headToHead', () => {
-  it('진영과 상관없이 상대별 전적을 세고 이벤트·미완료 경기는 뺀다', () => {
-    const matches = [match('a', 'b', 1, 0), match('b', 'a', 2, 1, { stage: 'semi' }), match('a', 'b', 1, 0, { stage: 'event' }), match('a', 'b', 0, 0, { status: 'live' }), match('b', 'c', 1, 0)]
+  it('진영과 상관없이 상대별 전적을 세고 이벤트·미완료·부전승 경기는 뺀다', () => {
+    const matches = [match('a', 'b', 1, 0), match('b', 'a', 2, 1, { stage: 'semi' }), match('a', 'b', 1, 0, { stage: 'event' }), match('a', 'b', 0, 0, { status: 'live' }), match('b', 'c', 1, 0), match('a', 'b', 0, 0, { stage: 'final', outcome: 'walkover' })]
     expect(headToHead('a', ['b', 'c'], matches)).toEqual([
       { opponentId: 'b', wins: 1, losses: 1, setsWon: 2, setsLost: 2 },
       { opponentId: 'c', wins: 0, losses: 0, setsWon: 0, setsLost: 0 },

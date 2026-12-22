@@ -7,7 +7,7 @@ import { ChampionIcon } from '@/components/league/GameView'
 import { findTeam, teamStyle } from '@/components/league/team'
 import type { GameDetail } from '@/lib/league/details'
 import { DRAFT_STEPS, NO_BAN, championName, type ChampionData } from '@/lib/league/draft'
-import { ROLE_LABEL, type MatchView, type PlayerView, type Side, type TeamView } from '@/lib/league/types'
+import { ROLE_LABEL, isStaff, type MatchView, type PlayerView, type Side, type TeamView } from '@/lib/league/types'
 import { ActionButton } from './AdminConsole'
 
 const DRAGONS = [['fire', '화염'], ['water', '바다'], ['earth', '대지'], ['air', '바람'], ['hextech', '마법공학'], ['chemtech', '화학공학'], ['elder', '장로']] as const
@@ -73,7 +73,7 @@ export function GameForm({ match, gameNo, teams, players, game, champions }: { m
       values: { kills: String(line.kills), deaths: String(line.deaths), assists: String(line.assists), cs: text(line.cs), gold: text(line.gold), damage: text(line.damage) },
     })) ?? []
     // 처음에는 후보를 뺀 로스터를 포지션 순서로 채워 둔다
-    const roster = players.filter((player) => player.teamId === teamId && player.role !== 'SUB' && !saved.some((row) => row.playerId === player.id)).map((player) => player.id)
+    const roster = players.filter((player) => player.teamId === teamId && player.isActive && !isStaff(player.role) && player.role !== 'SUB' && !saved.some((row) => row.playerId === player.id)).map((player) => player.id)
     const blanks = Array.from({ length: Math.max(0, 5 - saved.length) }, (_, index) => ({ playerId: saved.length ? '' : roster[index] ?? '', championKey: '', values: { kills: '', deaths: '', assists: '', cs: '', gold: '', damage: '' } }))
     return [teamId, [...saved, ...blanks]]
   })))
@@ -227,7 +227,7 @@ export function GameForm({ match, gameNo, teams, players, game, champions }: { m
                   <tbody>
                     {rows[teamId].map((row, index) => (
                       <tr key={index}>
-                        <td><select className="lg-input" aria-label={`${name(side)} ${index + 1}번 선수`} value={row.playerId} onChange={(event) => setRow(teamId, index, { playerId: event.target.value })}><option value="">-</option>{players.filter((player) => player.teamId === teamId).map((player) => <option key={player.id} value={player.id}>{ROLE_LABEL[player.role]} {player.nickname}</option>)}</select></td>
+                        <td><select className="lg-input" aria-label={`${name(side)} ${index + 1}번 선수`} value={row.playerId} onChange={(event) => setRow(teamId, index, { playerId: event.target.value })}><option value="">-</option>{players.filter((player) => player.teamId === teamId && !isStaff(player.role) && (player.isActive || player.id === row.playerId)).map((player) => <option key={player.id} value={player.id}>{ROLE_LABEL[player.role]} {player.nickname}</option>)}</select></td>
                         <td>
                           <select className="lg-input" aria-label={`${name(side)} ${index + 1}번 챔피언`} value={row.championKey} onChange={(event) => setRow(teamId, index, { championKey: event.target.value })}>
                             <option value="">-</option>

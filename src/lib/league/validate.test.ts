@@ -26,9 +26,10 @@ describe('parseResource', () => {
     expect(parseResource('matches', { scheduledAt: '2027-01-02T20:00' }, true).scheduledAt.toISOString()).toBe('2027-01-02T11:00:00.000Z')
   })
   it('규칙의 빈 값은 기본값으로 채우고 잘못된 값은 막는다', () => {
-    expect(parseResource('seasons', { rules: { pointsWin: 2 } }, true).rules).toMatchObject({ pointsWin: 2, bestOf: { final: 5 }, points: { signup: 1000 } })
-    expect(() => parseResource('seasons', { rules: { bestOf: { regular: 2 } } }, true)).toThrow('예선 경기 방식')
-    expect(() => parseResource('seasons', { rules: { tiebreakers: ['set_diff', 'set_diff'] } }, true)).toThrow('동점 기준')
+    expect(parseResource('seasons', { rules: { pointsWin: 3 } }, true).rules).toMatchObject({ pointsWin: 3, bestOf: { regular: 3, final: 5 }, points: { signup: 1000 } })
+    expect(() => parseResource('seasons', { rules: { bestOf: { regular: 2 } } }, true)).toThrow('정규 리그 경기 방식')
+    expect(() => parseResource('seasons', { rules: { manualOrder: [ID, ID] } }, true)).toThrow('같은 팀이 두 번')
+    expect(() => parseResource('seasons', { rules: { finalists: [ID] } }, true)).toThrow('2팀 또는 4팀')
   })
 })
 

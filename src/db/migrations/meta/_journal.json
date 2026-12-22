@@ -29,6 +29,13 @@
       "when": 1797931798978,
       "tag": "0003_league",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797940279735,
+      "tag": "0004_league_cup_rules",
+      "breakpoints": true
     }
   ]
 }
