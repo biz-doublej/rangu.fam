@@ -1,0 +1,146 @@
+/* ============================================================
+   이랑게임센터 전용 스타일 ("동네 오락실" 톤)
+   - .gc-theme 안에서만 적용됩니다. 이랑위키 다른 화면에는 영향이 없습니다.
+   - 위키의 --wiki-* 변수를 이 범위 안에서만 덮어써서, 기존 게임 화면이
+     코드 변경 없이 새 색·카드 모양을 따라가도록 합니다.
+   ============================================================ */
+
+.gc-theme {
+  --gc-ink: #1E1A2E;
+  --gc-night: #221B3B;
+  --gc-yellow: #FFC531;
+  --gc-red: #D33447;
+  --gc-ground: #F3F1F8;
+
+  --wiki-bg-deep: #F3F1F8;
+  --wiki-bg: #F3F1F8;
+  --wiki-bg-2: #EDEAF5;
+  --wiki-panel: #FFFFFF;
+  --wiki-panel-strong: #FFFFFF;
+  --wiki-chrome: #FFFFFF;
+
+  --wiki-ink: #1E1A2E;
+  --wiki-ink-soft: #3B3552;
+  --wiki-ink-muted: #5A5470;
+  --wiki-ink-faint: #8E86A8;
+
+  --wiki-rule: #D9D4E6;
+  --wiki-rule-strong: #C9C2DB;
+
+  --wiki-accent: #D33447;
+  --wiki-accent-strong: #A3202F;
+  --wiki-accent-soft: rgba(211, 52, 71, 0.1);
+  --wiki-accent-line: rgba(211, 52, 71, 0.45);
+
+  --wiki-success: #1F7A4F;
+  --wiki-warning: #8A5A00;
+  --wiki-danger: #B0283A;
+
+  --wiki-link: #3B2E8C;
+  --wiki-link-hover: #1E1A2E;
+}
+
+/* 카드: 굵은 잉크 테두리 + 어긋난 그림자 */
+[data-section='wiki'] .gc-theme .wiki-panel {
+  border: 2px solid var(--gc-ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--gc-ink);
+}
+[data-section='wiki'] .gc-theme .wiki-panel:hover {
+  box-shadow: 4px 4px 0 var(--gc-ink);
+}
+[data-section='wiki'] .gc-theme a.wiki-panel:hover {
+  transform: translateY(-2px);
+}
+[data-section='wiki'] .gc-theme .wiki-panel--inset {
+  border: 1px solid var(--wiki-rule);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+[data-section='wiki'] .gc-theme .wiki-chip {
+  border-color: var(--wiki-rule-strong);
+}
+[data-section='wiki'] .gc-theme .wiki-chip.is-active {
+  background: var(--gc-yellow);
+  border-color: var(--gc-ink);
+  color: var(--gc-ink);
+}
+
+/* 제목은 눌러 쓴 간판체 */
+.gc-theme .gc-display {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-weight: 400;
+}
+
+/* 머리 간판: 어두운 띠 + 전구 줄 */
+.gc-marquee {
+  background: var(--gc-night);
+  color: #FFFFFF;
+  border: 2px solid var(--gc-ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--gc-ink);
+  overflow: hidden;
+}
+.gc-marquee__bulbs {
+  height: 8px;
+  background-color: var(--gc-ink);
+  background-image:
+    radial-gradient(circle at 50% 50%, var(--gc-yellow) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 50% 50%, #6B5A2A 0 2px, transparent 2.5px);
+  background-size: 28px 8px, 28px 8px;
+  background-position: 0 0, 14px 0;
+}
+.gc-marquee__title {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--gc-yellow);
+}
+.gc-coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+  background: var(--gc-yellow);
+  color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  border-radius: 9999px;
+  box-shadow: 2px 2px 0 var(--gc-ink);
+  font-weight: 700;
+}
+.gc-coin__mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--gc-ink);
+  color: var(--gc-yellow);
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 13px;
+}
+
+/* 포인트 게이지: 칸칸이 */
+.gc-gauge {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 3px;
+}
+.gc-gauge > span {
+  height: 14px;
+  border-radius: 3px;
+  background: var(--wiki-bg-2);
+  border: 1px solid var(--wiki-rule);
+}
+.gc-gauge > span.is-on {
+  background: var(--gc-yellow);
+  border-color: var(--gc-ink);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-section='wiki'] .gc-theme a.wiki-panel:hover {
+    transform: none;
+  }
+}
