@@ -144,3 +144,298 @@
     transform: none;
   }
 }
+
+/* ── 로비: 상태 띠 ───────────────────────────── */
+.gc-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 14px 18px;
+  background: var(--gc-night);
+  color: #FFFFFF;
+  border: 2px solid var(--gc-ink);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--gc-ink);
+}
+.gc-status__label {
+  font-size: 12px;
+  color: #CFC8E6;
+}
+.gc-status__points {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  color: var(--gc-yellow);
+}
+.gc-gauge--night > span {
+  background: #3A3160;
+  border-color: #3A3160;
+}
+.gc-stamps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gc-stamp {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2px dashed #4A3F75;
+  color: #6B5A2A;
+}
+.gc-stamp--stamped {
+  border: 2px solid #FF6B78;
+  color: #FF6B78;
+  transform: rotate(-8deg);
+}
+.gc-stamp--stamped:nth-child(even) {
+  transform: rotate(8deg);
+}
+.gc-stamp--today {
+  width: 36px;
+  border-radius: 8px;
+  border-color: var(--gc-yellow);
+  color: var(--gc-yellow);
+}
+.gc-stamp--bonus {
+  color: var(--gc-yellow);
+  border-color: #6B5A2A;
+}
+.gc-status__button {
+  margin-left: 6px;
+  padding: 7px 12px;
+  background: var(--gc-yellow);
+  color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 #0E0A1E;
+  font-size: 13px;
+  font-weight: 700;
+}
+.gc-status__button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── 로비: 건물 ──────────────────────────────── */
+.gc-building {
+  border: 3px solid var(--gc-ink);
+  border-radius: 22px 22px 8px 8px;
+  box-shadow: 6px 6px 0 var(--gc-ink);
+  overflow: hidden;
+  background: #FFFFFF;
+}
+.gc-building__roof {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  background: var(--gc-ink);
+  color: var(--gc-yellow);
+}
+.gc-building__sign {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+}
+.gc-floor {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: 3px solid var(--gc-ink);
+}
+.gc-floor:nth-of-type(odd) {
+  background: #FBF9FF;
+}
+.gc-floor__side {
+  flex: 0 0 170px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  padding: 20px;
+  background: #2B2350;
+  color: #FFFFFF;
+}
+.gc-floor__no {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 2.75rem;
+  line-height: 1;
+  color: var(--gc-yellow);
+}
+.gc-floor__title {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.25rem;
+}
+.gc-floor__note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #CFC8E6;
+}
+.gc-floor__body {
+  flex: 1 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+}
+.gc-floor__games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* 게임 카드: 층마다 다른 실루엣 */
+.gc-card {
+  flex: 1 1 220px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #FFFFFF;
+  color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  box-shadow: 4px 4px 0 var(--gc-ink);
+  text-decoration: none;
+  transition: transform 0.15s ease;
+}
+.gc-card:hover {
+  transform: translateY(-4px);
+}
+.gc-card--arcade {
+  border-radius: 16px 16px 8px 8px;
+}
+.gc-card--party {
+  border-radius: 22px 22px 22px 4px;
+}
+.gc-card--board {
+  border-radius: 6px;
+  background-image:
+    linear-gradient(rgba(30, 26, 46, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 26, 46, 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.gc-card__marquee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 2px solid var(--gc-ink);
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.25rem;
+}
+.gc-card__players {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.gc-card__body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+}
+.gc-card__desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--wiki-ink-muted);
+}
+.gc-pict {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 16px);
+  gap: 2px;
+  padding: 8px;
+  background: var(--gc-night);
+  border-radius: 10px;
+}
+.gc-pict > span {
+  height: 16px;
+  border-radius: 3px;
+  background: #2E2650;
+}
+.gc-pict > span.is-lit {
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3);
+}
+.gc-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 14px;
+  font-size: 12px;
+  color: var(--wiki-ink-muted);
+}
+.gc-card__foot .gc-dots {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.gc-dots > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 2px dashed #8E86A8;
+}
+
+/* 열린 방 자리 (지금은 비어 있음) */
+.gc-tables {
+  padding: 14px 16px;
+  border: 2px dashed var(--wiki-rule-strong);
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--wiki-ink-muted);
+}
+.gc-tables strong {
+  color: var(--gc-ink);
+}
+
+/* 출입문 */
+.gc-door {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 18px 20px;
+  border-top: 3px solid var(--gc-ink);
+  background: var(--gc-yellow);
+}
+.gc-door__title {
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.375rem;
+}
+.gc-slots {
+  display: flex;
+  gap: 6px;
+}
+.gc-slots > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 52px;
+  background: #FFFFFF;
+  border: 2px solid var(--gc-ink);
+  border-radius: 8px;
+  box-shadow: inset 0 -4px 0 #D9D4E6;
+  font-family: ui-monospace, monospace;
+  font-size: 24px;
+  font-weight: 700;
+}
+.gc-door__enter {
+  padding: 12px 20px;
+  background: var(--gc-red);
+  color: #FFFFFF;
+  border: 2px solid var(--gc-ink);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--gc-ink);
+  font-family: var(--font-han), 'Black Han Sans', sans-serif;
+  font-size: 1.125rem;
+}

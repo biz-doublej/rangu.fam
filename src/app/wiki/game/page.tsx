@@ -2,13 +2,11 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { CalendarCheck, Flame } from 'lucide-react'
 import { GamecenterFrame, formatPoints } from '@/components/gamecenter/GamecenterFrame'
+import { LobbyBuilding } from '@/components/gamecenter/LobbyBuilding'
 import { RoomEntry } from '@/components/gamecenter/RoomEntry'
 import { gcPost, useGamecenterMe } from '@/components/gamecenter/useGamecenterMe'
-import { GAMES } from '@/lib/gamecenter/games'
-
-const CATEGORIES = ['아케이드', '파티', '보드'] as const
+import { gaugeSegments, stampStates } from '@/lib/gamecenter/lobby'
 
 export default function GamecenterLobbyPage() {
   const { me, error, loading, reload } = useGamecenterMe()
@@ -18,9 +16,12 @@ export default function GamecenterLobbyPage() {
   const handleCheckIn = async () => {
     setCheckingIn(true)
     try {
-      const result = await gcPost<{ alreadyCheckedIn: boolean; awarded: number; streakBonus: boolean; streakDays: number }>(
-        '/api/gamecenter/checkin'
-      )
+      const result = await gcPost<{
+        alreadyCheckedIn: boolean
+        awarded: number
+        streakBonus: boolean
+        streakDays: number
+      }>('/api/gamecenter/checkin')
       setNotice({
         tone: 'success',
         text: result.alreadyCheckedIn
@@ -53,95 +54,62 @@ export default function GamecenterLobbyPage() {
             </p>
           )}
 
-          <section className="grid gap-3 sm:grid-cols-3" aria-label="내 지갑">
-            <div className="wiki-panel">
-              <p className="text-xs text-[color:var(--wiki-ink-muted)]">내 포인트</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[color:var(--wiki-ink)]">{formatPoints(me.wallet.balance)}</p>
-              <p className="mt-1 text-xs text-[color:var(--wiki-ink-muted)]">
-                지금까지 모은 포인트 {formatPoints(me.wallet.lifetimeEarned)}
-              </p>
+          <section className="gc-status" aria-label="내 지갑">
+            <div className="flex flex-col gap-0.5">
+              <span className="gc-status__label">내 포인트</span>
+              <span className="flex items-baseline gap-2.5">
+                <span className="gc-status__points tabular-nums">{formatPoints(me.wallet.balance)}</span>
+                <Link href="/wiki/game/shop" className="text-[13px] font-bold text-[#fff] underline">
+                  상점
+                </Link>
+              </span>
             </div>
 
-            <div className="wiki-panel">
-              <p className="text-xs text-[color:var(--wiki-ink-muted)]">오늘 게임 보상</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[color:var(--wiki-ink)]">
-                {me.daily.earned}
-                <span className="text-sm font-medium text-[color:var(--wiki-ink-muted)]"> / {formatPoints(me.daily.cap)}</span>
-              </p>
+            <div className="flex min-w-[240px] flex-1 flex-col gap-1.5">
+              <span className="flex justify-between">
+                <span className="gc-status__label">오늘 게임 보상</span>
+                <span className="font-mono text-xs text-[#fff]">
+                  {me.daily.earned} / {formatPoints(me.daily.cap)}
+                </span>
+              </span>
               <div
-                className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color:var(--wiki-bg-2)]"
+                className="gc-gauge gc-gauge--night"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={me.daily.cap}
                 aria-valuenow={me.daily.earned}
                 aria-label="오늘 받은 게임 보상"
               >
-                <div
-                  className="h-full rounded-full bg-[color:var(--wiki-accent)]"
-                  style={{ width: `${Math.min(100, (me.daily.earned / me.daily.cap) * 100)}%` }}
-                />
+                {gaugeSegments(me.daily.earned, me.daily.cap).map((on, index) => (
+                  <span key={index} className={on ? 'is-on' : undefined} />
+                ))}
               </div>
-              <p className="mt-1.5 text-xs text-[color:var(--wiki-ink-muted)]">출석과 주간 랭킹 보상은 상한에 포함되지 않습니다.</p>
+              <span className="text-[11px] text-[#CFC8E6]">출석과 주간 랭킹 보상은 상한에 포함되지 않아요.</span>
             </div>
 
-            <div className="wiki-panel flex flex-col">
-              <p className="text-xs text-[color:var(--wiki-ink-muted)]">출석</p>
-              <p className="mt-1 flex items-center gap-1.5 text-2xl font-bold tabular-nums text-[color:var(--wiki-ink)]">
-                <Flame className="h-5 w-5 text-[color:var(--wiki-danger)]" aria-hidden />
-                {me.wallet.streakDays}일 연속
-              </p>
-              <button
-                type="button"
-                onClick={handleCheckIn}
-                disabled={checkingIn || me.wallet.checkedInToday}
-                className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-3 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <CalendarCheck className="h-4 w-4" aria-hidden />
-                {me.wallet.checkedInToday ? '오늘 출석 완료' : checkingIn ? '출석하는 중' : '출석하고 +10P 받기'}
-              </button>
+            <div className="flex flex-col gap-1.5">
+              <span className="gc-status__label">출석 도장 · {me.wallet.streakDays}일 연속</span>
+              <div className="gc-stamps">
+                {stampStates(me.wallet.streakDays, me.wallet.checkedInToday).map((state, index) => (
+                  <span key={index} className={`gc-stamp gc-stamp--${state}`} aria-hidden>
+                    {state === 'stamped' ? '랑' : state === 'today' ? '오늘' : state === 'bonus' ? '★' : ''}
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleCheckIn}
+                  disabled={checkingIn || me.wallet.checkedInToday}
+                  className="gc-status__button"
+                >
+                  {me.wallet.checkedInToday ? '오늘 출석 완료' : checkingIn ? '찍는 중' : '쾅! +10P'}
+                </button>
+              </div>
             </div>
           </section>
 
-          <RoomEntry />
-
-          {CATEGORIES.map((category) => (
-            <section key={category} aria-labelledby={`gc-${category}`}>
-              <h2 id={`gc-${category}`} className="mb-2 text-sm font-semibold text-[color:var(--wiki-ink-soft)]">
-                {category}
-              </h2>
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {GAMES.filter((game) => game.category === category).map((game) => {
-                  const body = (
-                    <>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base font-semibold text-[color:var(--wiki-ink)]">{game.name}</h3>
-                        {!game.href && (
-                          <span className="shrink-0 rounded-sm bg-[color:var(--wiki-bg-2)] px-1.5 py-0.5 text-[11px] font-medium text-[color:var(--wiki-ink-muted)]">
-                            준비 중
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-sm leading-relaxed text-[color:var(--wiki-ink-soft)]">{game.description}</p>
-                      <p className="mt-2 text-xs text-[color:var(--wiki-ink-muted)]">{game.players}</p>
-                    </>
-                  )
-                  return (
-                    <li key={game.id}>
-                      {game.href ? (
-                        <Link href={game.href} className="wiki-panel block h-full hover:border-[color:var(--wiki-accent-line)]">
-                          {body}
-                        </Link>
-                      ) : (
-                        <div className="wiki-panel h-full opacity-70" aria-disabled="true">
-                          {body}
-                        </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ))}
+          <LobbyBuilding>
+            <RoomEntry />
+          </LobbyBuilding>
         </div>
       )}
     </GamecenterFrame>
