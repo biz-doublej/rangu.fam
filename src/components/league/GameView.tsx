@@ -5,6 +5,7 @@ import type { GameDetail } from '@/lib/league/details'
 import { NO_BAN, championIcon, championName, type ChampionData } from '@/lib/league/draft'
 import { formatDuration } from '@/lib/league/time'
 import { EMPTY_SIDE_OBJECTIVES, type PlayerView, type Side, type TeamView } from '@/lib/league/types'
+import { GoldDiffChart } from './GoldDiffChart'
 import { TeamMark, findTeam, teamStyle } from './team'
 
 const SIDE_LABEL: Record<Side, string> = { blue: '블루', red: '레드' }
@@ -130,6 +131,7 @@ export function GameTabs({ games, teams, players, champions }: { games: GameDeta
       </div>
       <DraftBoard game={game} teams={teams} players={players} champions={champions} />
       <ObjectiveStrip game={game} teams={teams} />
+      {game.goldTimeline && <GoldDiffChart points={game.goldTimeline} teams={teams} blueTeamId={game.blueTeamId} redTeamId={game.redTeamId} />}
       <StatsTable game={game} teams={teams} players={players} champions={champions} />
     </div>
   )

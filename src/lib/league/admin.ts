@@ -7,6 +7,7 @@ import { LeagueError } from './http'
 import { readBundle, toSeasonView } from './queries'
 import { createMatch, deleteMatch, syncPlayoffs, updateMatch } from './matches'
 import type { Tx } from './predictions'
+import { riotEnabled } from './riot'
 import { DEFAULT_RULES } from './types'
 import { clipProvider, isUuid, type EditableResource } from './validate'
 
@@ -77,6 +78,12 @@ export async function updateResource(resource: EditableResource, id: string, sea
       return season
     })
   }
+  if (resource === 'players' && ('riotGameName' in values || 'riotTagLine' in values)) {
+    // Riot ID 가 바뀌면 예전 계정의 티어를 버린다
+    const [current] = await db.select().from(leaguePlayers).where(eq(leaguePlayers.id, id)).limit(1)
+    const changed = (['riotGameName', 'riotTagLine'] as const).some((key) => key in values && values[key] !== current?.[key])
+    if (changed) values = { ...values, puuid: null, tierCache: null, tierCachedAt: null }
+  }
   const table = TABLES[resource] as typeof leagueTeams
   const [row] = await db.update(table).set({ ...values, updatedAt: new Date() }).where(eq(table.id, id)).returning()
   return row
@@ -113,7 +120,7 @@ export async function readOverview(seasonId: string, db = getDb()) {
     db.select().from(leagueClips).where(eq(leagueClips.seasonId, seasonId)).orderBy(desc(leagueClips.createdAt)),
     readMarkets(seasonId, db),
   ])
-  return { bundle, cheers, admins, playerLinks, clips, markets }
+  return { bundle, cheers, admins, playerLinks, clips, markets, riotEnabled: riotEnabled() }
 }
 
 export async function listSeasons(db = getDb()) {

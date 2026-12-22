@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { ClipCard } from '@/components/league/clips'
 import { GameTabs } from '@/components/league/GameView'
+import { H2HPanel } from '@/components/league/H2HPanel'
 import { LiveRefresh } from '@/components/league/LiveRefresh'
 import { MatchHero, matchTitle } from '@/components/league/matches'
 import { PogVote } from '@/components/league/PogVote'
@@ -13,6 +14,7 @@ import { loadChampions } from '@/lib/league/ddragon'
 import { loadGames, loadHighlights, loadMarkets, readMyPogVote, readWallet } from '@/lib/league/details'
 import { pogDeadline } from '@/lib/league/pog'
 import { loadLeague } from '@/lib/league/queries'
+import { headToHead } from '@/lib/league/stats'
 import { formatDateTime } from '@/lib/league/time'
 
 type Props = { params: { id: string } }
@@ -35,10 +37,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LeagueMatchPage({ params }: Props) {
   const found = await findMatch(params.id)
   if (!found) notFound()
-  const { match, bundle: { teams, players, season } } = found
+  const { match, bundle: { teams, players, matches, season } } = found
   const viewer = await getLeagueViewer(season.id)
   const [games, highlights, allMarkets, champions, myVote, wallet] = await Promise.all([
-    loadGames(match.id), loadHighlights(season.id), loadMarkets(season.id, viewer?.id ?? null), loadChampions(),
+    loadGames([match.id]), loadHighlights(season.id), loadMarkets(season.id, viewer?.id ?? null), loadChampions(),
     viewer ? readMyPogVote(match.id, viewer.id) : null, viewer ? readWallet(season.id, viewer.id) : null,
   ])
   const markets = allMarkets.filter((market) => market.matchId === match.id && !(market.status === 'void' && market.voidReason === 'canceled' && !market.mine))
@@ -46,12 +48,15 @@ export default async function LeagueMatchPage({ params }: Props) {
   const played = new Set(games.flatMap((game) => game.stats.map((line) => line.playerId)))
   const candidates = players.filter((player) => (played.size ? played.has(player.id) : player.teamId === match.blueTeamId || player.teamId === match.redTeamId))
     .sort((a, b) => Number(b.teamId === match.blueTeamId) - Number(a.teamId === match.blueTeamId))
+  // 끝난 경기는 결과가 먼저다. 상대 전적은 경기 전과 진행 중에만 보여준다
+  const rivals = match.blueTeamId && match.redTeamId && match.status !== 'done' ? headToHead(match.blueTeamId, [match.redTeamId], matches).filter((row) => row.wins + row.losses > 0) : []
   const deadline = match.status === 'done' && match.finalizedAt ? pogDeadline(match.finalizedAt) : null
   return (
     <>
       <LiveRefresh enabled={match.status === 'live' || match.status === 'scheduled'} />
       <h1 className="sr-only">{matchTitle(match)}</h1>
       <MatchHero teams={teams} match={match} />
+      {rivals.length > 0 && <section><div className="lg-head"><h2>상대 전적</h2></div><H2HPanel teams={teams} teamId={match.blueTeamId!} rows={rivals} /></section>}
       {(games.length > 0 || match.status === 'done' || match.status === 'live') && <section><div className="lg-head"><h2>세트</h2></div><GameTabs games={games} teams={teams} players={players} champions={champions} /></section>}
       {deadline && candidates.length > 0 && (
         <section>

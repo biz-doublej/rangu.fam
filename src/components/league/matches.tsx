@@ -1,13 +1,12 @@
 import React from 'react'
 import Link from 'next/link'
 import { planBracket } from '@/lib/league/bracket'
-import type { StandingRow } from '@/lib/league/standings'
+import type { OverallRow, StandingRow } from '@/lib/league/standings'
 import { formatDate, formatTime } from '@/lib/league/time'
-import { STAGE_LABEL, STATUS_LABEL, TIEBREAKER_LABEL, type LeagueBundle, type MatchView, type TeamView } from '@/lib/league/types'
+import { STATUS_LABEL, TIEBREAKER_LABEL, matchTitle, type LeagueBundle, type MatchView, type TeamView } from '@/lib/league/types'
 import { TeamMark, findTeam, teamColor, teamStyle } from './team'
 
-export const matchTitle = (match: MatchView) =>
-  match.label || (match.stage === 'regular' ? `예선 ${match.round}경기` : match.stage === 'event' ? `이벤트 ${match.round}경기` : STAGE_LABEL[match.stage])
+export { matchTitle }
 
 function sideName(teams: TeamView[], match: MatchView, side: 'blue' | 'red') {
   const team = findTeam(teams, side === 'blue' ? match.blueTeamId : match.redTeamId)
@@ -114,6 +113,29 @@ export function StandingsTable({ teams, standings }: { teams: TeamView[]; standi
         </tbody>
       </table>
       {breakers.length > 0 && <p className="lg-small lg-muted" style={{ padding: '0 14px 12px', margin: 0 }}>동점은 {breakers.join(', ')} 기준으로 갈랐습니다.</p>}
+    </div>
+  )
+}
+
+/** 이벤트 경기를 낮은 점수로 더한 종합 순위. 대진에는 영향을 주지 않는다. */
+export function OverallTable({ teams, rows, pointsWin }: { teams: TeamView[]; rows: OverallRow[]; pointsWin: number }) {
+  return (
+    <div className="lg-panel">
+      <table className="lg-table">
+        <thead><tr><th className="l">순위</th><th className="l">팀</th><th>예선 승점</th><th>이벤트</th><th>종합</th></tr></thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.teamId}>
+              <td className="l">{row.rank}</td>
+              <td className="l lg-table__team"><span className="lg-teamcell"><TeamMark teams={teams} teamId={row.teamId} /><span>{findTeam(teams, row.teamId)?.name}</span></span></td>
+              <td>{row.leaguePoints}</td>
+              <td>+{row.eventPoints}</td>
+              <td><strong>{row.total}</strong></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="lg-small lg-muted" style={{ padding: '0 14px 12px', margin: 0 }}>이벤트 경기 1승마다 {pointsWin}점을 더합니다. 플레이오프 대진은 예선 순위로만 정합니다.</p>
     </div>
   )
 }

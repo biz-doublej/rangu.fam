@@ -37,6 +37,8 @@ $secrets = @{
   'rangu-google-client-secret' = 'GOOGLE_CLIENT_SECRET'
   'rangu-discord-client-secret'= 'DISCORD_CLIENT_SECRET'
   'rangu-discord-webhook-url'  = 'DISCORD_WEBHOOK_URL'
+  # 선택: 대회(/league) 선수 티어. 비워 두면 기능이 숨는다
+  'rangu-riot-api-key'         = 'RIOT_API_KEY'
 }
 
 gcloud config set project $Project | Out-Null

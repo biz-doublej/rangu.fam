@@ -58,7 +58,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // 대회 페이지 — 두 도메인이 같은 화면이라 irang.wiki 를 대표 주소로 쓴다
-  const leagueUrls = ['/league', '/league/matches']
+  const leagueUrls = ['/league', '/league/matches', '/league/clips']
   try {
     const league = await loadLeague()
     for (const team of league?.teams ?? []) leagueUrls.push(`/league/teams/${encodeURIComponent(team.slug)}`)
