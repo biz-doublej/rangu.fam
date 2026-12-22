@@ -1,7 +1,7 @@
 import { parseKst } from './time'
 import {
-  MATCH_STAGES, PLAYER_ROLES, SEASON_STATUSES, TIEBREAKERS, withDefaultRules,
-  type ClipProvider, type LeagueRules, type Tiebreaker,
+  MATCH_STAGES, PLAYER_ROLES, SEASON_STATUSES, withDefaultRules,
+  type ClipProvider, type LeagueRules,
 } from './types'
 import { LeagueError } from './http'
 
@@ -70,23 +70,21 @@ const rules: Check<LeagueRules> = (value) => {
   if (!value || typeof value !== 'object') return fail('규칙 형식이 올바르지 않습니다.')
   const input = withDefaultRules(value as Partial<LeagueRules>)
   const bestOf = oneOf([1, 3, 5] as const)
-  const breakers = Array.isArray(input.tiebreakers) ? input.tiebreakers : []
-  if (!breakers.length || breakers.some((item) => !TIEBREAKERS.includes(item)) || new Set(breakers).size !== breakers.length) {
-    fail('동점 기준이 올바르지 않습니다.')
-  }
-  if (!Array.isArray(input.manualOrder) || input.manualOrder.some((item) => !isUuid(item)) || new Set(input.manualOrder).size !== input.manualOrder.length) {
-    fail('운영진 순위가 올바르지 않습니다.')
-  }
+  const teamList = (list: unknown, message: string): string[] =>
+    Array.isArray(list) && list.every(isUuid) && new Set(list).size === list.length ? list : fail(message)
+  const manualOrder = teamList(input.manualOrder, '동률 순위에 같은 팀이 두 번 들어 있거나 값이 올바르지 않습니다.')
+  const finalists = teamList(input.finalists, '파이널 라운드 진출팀에 같은 팀이 두 번 들어 있거나 값이 올바르지 않습니다.')
+  if (![0, 2, 4].includes(finalists.length)) fail('파이널 라운드 진출팀은 2팀 또는 4팀으로 정해 주세요.')
   return {
     pointsWin: intIn(0, 100)(input.pointsWin, '승점(승)'),
     pointsLoss: intIn(0, 100)(input.pointsLoss, '승점(패)'),
-    tiebreakers: breakers as Tiebreaker[],
     bestOf: {
-      regular: bestOf(input.bestOf.regular, '예선 경기 방식'),
-      semi: bestOf(input.bestOf.semi, '플레이오프 경기 방식'),
+      regular: bestOf(input.bestOf.regular, '정규 리그 경기 방식'),
+      semi: bestOf(input.bestOf.semi, '준결승 경기 방식'),
       final: bestOf(input.bestOf.final, '결승 경기 방식'),
     },
-    manualOrder: input.manualOrder,
+    manualOrder,
+    finalists,
     eventPointsWin: intIn(0, 100)(input.eventPointsWin, '이벤트 승점'),
     points: {
       signup: intIn(0, 1_000_000)(input.points.signup, '첫 참여 포인트'),
@@ -115,6 +113,8 @@ const SPECS = {
     motto: { label: '출사표', check: optional(text(80)) },
     intro: { label: '팀 소개', check: optional(text(600)) },
     sortOrder: { label: '표시 순서', check: intIn(0, 99) },
+    disbanded: { label: '해체', check: bool },
+    approvalNote: { label: '승인 사유', check: optional(text(200)) },
   },
   players: {
     teamId: { label: '팀', check: uuid, required: true },
@@ -123,6 +123,9 @@ const SPECS = {
     riotTagLine: { label: 'Riot 태그', check: optional(text(8)) },
     role: { label: '포지션', check: oneOf(PLAYER_ROLES), required: true },
     isCaptain: { label: '주장', check: bool },
+    isMember: { label: '작업공작소 소속', check: bool },
+    isActive: { label: '명단 등록', check: bool },
+    approvalNote: { label: '승인 사유', check: optional(text(200)) },
     wikiUserId: { label: '위키 계정', check: optional(uuid) },
     mostChamps: {
       label: '주력 챔피언',
@@ -134,7 +137,7 @@ const SPECS = {
   },
   matches: {
     stage: { label: '단계', check: oneOf(MATCH_STAGES), required: true },
-    round: { label: '라운드', check: intIn(1, 50) },
+    round: { label: '라운드', check: intIn(1, 999) },
     label: { label: '경기 이름', check: optional(text(40)) },
     blueTeamId: { label: '블루 팀', check: optional(uuid) },
     redTeamId: { label: '레드 팀', check: optional(uuid) },
@@ -142,6 +145,8 @@ const SPECS = {
     scheduledAt: { label: '경기 일시', check: optional(kstDate) },
     // 'done' 은 결과 확정으로만 바뀐다
     status: { label: '경기 상태', check: oneOf(['scheduled', 'live', 'canceled'] as const) },
+    isPaused: { label: '경기 중단', check: bool },
+    supervisor: { label: '관전 운영위원', check: optional(text(40)) },
     streamUrl: { label: '중계 주소', check: optional(webUrl) },
     discordUrl: { label: '디스코드 주소', check: optional(webUrl) },
   },

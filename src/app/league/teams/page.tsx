@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { NotReady } from '@/components/league/NotReady'
 import { TeamMark, teamStyle } from '@/components/league/team'
 import { loadLeague } from '@/lib/league/queries'
+import { isStaff } from '@/lib/league/types'
 
 export const metadata: Metadata = { title: '팀' }
 
@@ -19,8 +20,9 @@ export default async function LeagueTeamsPage() {
         {teams.map((team) => (
           <Link key={team.id} href={`/league/teams/${team.slug}`} className="lg-panel lg-team" style={teamStyle(teams, team.id)}>
             <div className="lg-teamcell"><TeamMark teams={teams} teamId={team.id} large /><span className="lg-display" style={{ fontSize: '1.5rem' }}>{team.name}</span></div>
+            {team.disbandedAt && <p className="lg-small lg-muted" style={{ margin: 0 }}>해체한 팀</p>}
             {team.motto && <p style={{ margin: 0 }}>{team.motto}</p>}
-            <p className="lg-small lg-muted" style={{ margin: 0 }}>{players.filter((player) => player.teamId === team.id).map((player) => player.nickname).join(', ') || '선수 등록 전'}</p>
+            <p className="lg-small lg-muted" style={{ margin: 0 }}>{players.filter((player) => player.teamId === team.id && player.isActive && !isStaff(player.role)).map((player) => player.nickname).join(', ') || '선수 등록 전'}</p>
           </Link>
         ))}
       </div>

@@ -13,8 +13,8 @@ export interface ChampionCount { championKey: string; count: number }
 
 const NONE = 'None'
 
-/** 끝난 본 대회 경기만 */
-export const officialMatches = (matches: MatchView[]) => matches.filter((match) => match.status === 'done' && match.stage !== 'event')
+/** 끝난 본 대회 경기만. 부전승은 치르지 않은 경기라 뺀다. */
+export const officialMatches = (matches: MatchView[]) => matches.filter((match) => match.status === 'done' && match.stage !== 'event' && match.outcome !== 'walkover')
 
 export function headToHead(teamId: string, opponentIds: string[], matches: MatchView[]): HeadToHead[] {
   return opponentIds.map((opponentId) => {

@@ -12,22 +12,24 @@ export default async function LeagueMatchesPage() {
   const bundle = await loadLeague()
   if (!bundle) return <NotReady />
   const { teams, matches } = bundle
-  const list = (stage: 'regular' | 'event') => {
-    const items = matches.filter((match) => match.stage === stage)
+  const list = (stage: 'regular' | 'tiebreak' | 'event') => {
+    const items = matches.filter((match) => match.stage === stage && (stage !== 'tiebreak' || match.status !== 'canceled'))
     return items.length ? <div className="lg-panel">{items.map((match) => <MatchCard key={match.id} teams={teams} match={match} href={`/league/matches/${match.id}`} />)}</div> : null
   }
   const events = list('event')
+  const tiebreaks = list('tiebreak')
   return (
     <>
       <LiveRefresh enabled={needsPolling(matches)} />
       <h1 className="lg-display lg-h1">경기</h1>
       <section>
-        <div className="lg-head"><h2>플레이오프</h2></div>
+        <div className="lg-head"><h2>파이널 라운드</h2></div>
         <Bracket bundle={bundle} standings={standingsOf(bundle)} linkTo={(match) => `/league/matches/${match.id}`} />
       </section>
+      {tiebreaks && <section><div className="lg-head"><h2>순위 결정전</h2></div>{tiebreaks}</section>}
       <section>
-        <div className="lg-head"><h2>예선</h2></div>
-        {list('regular') ?? <p className="lg-empty">아직 예선 일정이 없습니다.</p>}
+        <div className="lg-head"><h2>정규 리그</h2></div>
+        {list('regular') ?? <p className="lg-empty">아직 정규 리그 일정이 없습니다.</p>}
       </section>
       {events && <section><div className="lg-head"><h2>이벤트 경기</h2></div>{events}</section>}
     </>

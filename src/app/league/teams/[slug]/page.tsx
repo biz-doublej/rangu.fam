@@ -10,6 +10,7 @@ import { loadChampions } from '@/lib/league/ddragon'
 import { loadGames, loadHighlights } from '@/lib/league/details'
 import { championName, type ChampionData } from '@/lib/league/draft'
 import { loadLeague, standingsOf } from '@/lib/league/queries'
+import { teamLead } from '@/lib/league/roster'
 import { championStats, headToHead, officialMatches, playerTotals, type ChampionCount } from '@/lib/league/stats'
 
 type Props = { params: { slug: string } }
@@ -37,7 +38,8 @@ export default async function LeagueTeamPage({ params }: Props) {
   const team = bundle?.teams.find((item) => item.slug === params.slug)
   if (!bundle || !team) notFound()
   const { teams, players, matches, season } = bundle
-  const roster = players.filter((player) => player.teamId === team.id)
+  const roster = players.filter((player) => player.teamId === team.id && player.isActive)
+  const lead = teamLead(roster)
   const record = standingsOf(bundle).find((row) => row.teamId === team.id)!
   const [games, highlights, champions] = await Promise.all([loadGames(officialMatches(matches).map((match) => match.id)), loadHighlights(season.id), loadChampions()])
   const { bannedAgainst, picked } = championStats(team.id, games)
@@ -49,15 +51,17 @@ export default async function LeagueTeamPage({ params }: Props) {
         <TeamMark teams={teams} teamId={team.id} large />
         <div>
           <h1 className="lg-display">{team.name}</h1>
+          {team.disbandedAt && <p className="lg-small" style={{ margin: '4px 0 0' }}>해체한 팀입니다. 치른 경기 기록은 그대로 남습니다.</p>}
           {team.motto && <p style={{ margin: '4px 0 0' }}>{team.motto}</p>}
         </div>
       </header>
       {team.intro && <p style={{ margin: 0, maxWidth: '65ch', whiteSpace: 'pre-line' }}>{team.intro}</p>}
       <dl className="lg-facts">
-        <div><dt>예선 순위</dt><dd>{record.played ? `${record.rank}위` : '-'}</dd></div>
-        <div><dt>예선 전적</dt><dd>{record.wins}승 {record.losses}패</dd></div>
+        <div><dt>정규 리그 순위</dt><dd>{record.played ? `${record.rank}위` : '-'}</dd></div>
+        <div><dt>정규 리그 전적</dt><dd>{record.wins}승 {record.losses}패</dd></div>
         <div><dt>세트 득실</dt><dd>{record.setDiff > 0 ? `+${record.setDiff}` : record.setDiff}</dd></div>
         <div><dt>승률</dt><dd>{record.winRate === null ? '-' : `${(record.winRate * 100).toFixed(1)}%`}</dd></div>
+        {lead && <div><dt>최종 책임자</dt><dd>{lead.nickname}</dd></div>}
       </dl>
       <section>
         <div className="lg-head"><h2>로스터</h2></div>

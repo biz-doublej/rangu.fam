@@ -5,7 +5,7 @@ import { matchScore } from './bracket'
 import { DRAFT_STEPS, NO_BAN } from './draft'
 import { LeagueError } from './http'
 import { applyMatchChange, lockMatch } from './matches'
-import type { GoldPoint, MatchObjectives, Side, SideObjectives } from './types'
+import { isStaff, type GoldPoint, type MatchObjectives, type Side, type SideObjectives } from './types'
 import { imageUrl, intIn, isUuid } from './validate'
 
 export interface StatLine {
@@ -146,9 +146,11 @@ export async function saveGame(matchId: string, gameNo: number, body: Record<str
     const { draft, stats, ...game } = parseGame(body, match)
     const redTeamId = game.blueTeamId === match.blueTeamId ? match.redTeamId : match.blueTeamId
     const teamOf = (side: Side) => (side === 'blue' ? game.blueTeamId : redTeamId)
-    const players = await tx.select({ id: leaguePlayers.id, teamId: leaguePlayers.teamId }).from(leaguePlayers).where(eq(leaguePlayers.seasonId, match.seasonId))
+    const players = await tx.select({ id: leaguePlayers.id, teamId: leaguePlayers.teamId, role: leaguePlayers.role }).from(leaguePlayers).where(eq(leaguePlayers.seasonId, match.seasonId))
     const lines = stats.map((line) => {
-      const teamId = players.find((player) => player.id === line.playerId)?.teamId
+      const player = players.find((item) => item.id === line.playerId)
+      const teamId = player?.teamId
+      if (player && isStaff(player.role)) throw new LeagueError('감독과 코치는 경기 기록에 넣을 수 없습니다.')
       if (teamId !== game.blueTeamId && teamId !== redTeamId) throw new LeagueError('이 경기에 나온 팀의 선수가 아닙니다.')
       return { ...line, teamId: teamId! }
     })

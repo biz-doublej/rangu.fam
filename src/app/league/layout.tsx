@@ -11,7 +11,7 @@ import './league.css'
 
 export const dynamic = 'force-dynamic'
 
-const DEFAULT_TITLE = '이랑 LoL 3파전'
+const DEFAULT_TITLE = '작업공작소 리그컵'
 const COLOR_BOOTSTRAP = `try{document.documentElement.dataset.leagueColor=localStorage.getItem('irang-league-color')==='light'?'light':'dark'}catch(e){}`
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const ogTitle = next && next.status !== 'done' && blue && red ? `${blue.name} vs ${red.name} | ${site}` : site
   const description = next && next.status !== 'done' && blue && red
     ? `${matchTitle(next)}${next.scheduledAt ? `, ${formatDateTime(next.scheduledAt)}` : ''}. 일정과 결과, 순위를 확인하세요.`
-    : '친구 모임 세 팀이 겨루는 LoL 대항전의 일정과 결과, 순위.'
+    : '작업공작소가 여는 리그 오브 레전드 리그컵의 일정과 결과, 순위.'
   return {
     title: { default: site, template: `%s | ${site}` },
     description,

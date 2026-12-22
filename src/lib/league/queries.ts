@@ -22,12 +22,12 @@ export const toSeasonView = (row: LeagueSeason): SeasonView => ({
 })
 const toTeamView = (row: LeagueTeam): TeamView => ({
   id: row.id, slug: row.slug, name: row.name, shortName: row.shortName, color: row.color, colorDark: row.colorDark,
-  emblemUrl: row.emblemUrl, motto: row.motto, intro: row.intro, sortOrder: row.sortOrder,
+  emblemUrl: row.emblemUrl, motto: row.motto, intro: row.intro, sortOrder: row.sortOrder, disbandedAt: iso(row.disbandedAt),
 })
 const toPlayerView = (row: LeaguePlayer): PlayerView => ({
   id: row.id, teamId: row.teamId, nickname: row.nickname,
   riotId: row.riotGameName ? `${row.riotGameName}${row.riotTagLine ? `#${row.riotTagLine}` : ''}` : null,
-  role: row.role as PlayerView['role'], isCaptain: row.isCaptain, tier: row.tierCache ?? null, mostChamps: row.mostChamps,
+  role: row.role as PlayerView['role'], isCaptain: row.isCaptain, isMember: row.isMember, isActive: row.isActive, tier: row.tierCache ?? null, mostChamps: row.mostChamps,
 })
 const toGameSummary = (row: LeagueGame): GameSummary => ({
   id: row.id, matchId: row.matchId, gameNo: row.gameNo, blueTeamId: row.blueTeamId, redTeamId: row.redTeamId,
@@ -38,10 +38,11 @@ const toMatchView = (row: LeagueMatch, games: LeagueGame[]): MatchView => ({
   blueTeamId: row.blueTeamId, redTeamId: row.redTeamId, bestOf: row.bestOf, scheduledAt: iso(row.scheduledAt),
   status: row.status as MatchView['status'], winnerTeamId: row.winnerTeamId, scoreBlue: row.scoreBlue, scoreRed: row.scoreRed,
   streamUrl: row.streamUrl, discordUrl: row.discordUrl, finalizedAt: iso(row.finalizedAt),
+  isPaused: row.isPaused, supervisor: row.supervisor, outcome: row.outcome as MatchView['outcome'], outcomeNote: row.outcomeNote,
   games: games.filter((game) => game.matchId === row.id).map(toGameSummary),
 })
 
-const ROLE_ORDER = ['TOP', 'JGL', 'MID', 'ADC', 'SUP', 'SUB']
+const ROLE_ORDER = ['TOP', 'JGL', 'MID', 'ADC', 'SUP', 'SUB', 'HEAD', 'COACH']
 
 export async function readBundle(seasonId: string, db = getDb()): Promise<LeagueBundle | null> {
   const [season] = await db.select().from(leagueSeasons).where(eq(leagueSeasons.id, seasonId)).limit(1)
@@ -86,7 +87,7 @@ export const loadLeague = unstable_cache(
 )
 
 export const standingsOf = (bundle: LeagueBundle) =>
-  computeStandings(bundle.teams.map((team) => team.id), bundle.matches.filter((match) => match.stage === 'regular'), bundle.season.rules)
+  computeStandings(bundle.teams.map((team) => team.id), bundle.matches, bundle.season.rules)
 
 export interface CheerView {
   id: string
@@ -111,7 +112,7 @@ export async function readCheers(seasonId: string, limit: number, db = getDb()):
 export const loadCheers = unstable_cache((seasonId: string, limit: number) => readCheers(seasonId, limit), ['league-cheers'], { revalidate: 15, tags: [LEAGUE_TAG] })
 
 export interface LiveSnapshot {
-  matches: Array<Pick<MatchView, 'id' | 'status' | 'scoreBlue' | 'scoreRed' | 'winnerTeamId'> & {
+  matches: Array<Pick<MatchView, 'id' | 'status' | 'scoreBlue' | 'scoreRed' | 'winnerTeamId' | 'isPaused'> & {
     /** 예측에 걸린 포인트 합계와 지금 열려 있는 예측 수 */
     pool: number
     openMarkets: number
@@ -126,7 +127,7 @@ export const loadLive = unstable_cache(
     })
     if (!id) return { matches: [] }
     const rows = await getDb()
-      .select({ id: leagueMatches.id, status: leagueMatches.status, scoreBlue: leagueMatches.scoreBlue, scoreRed: leagueMatches.scoreRed, winnerTeamId: leagueMatches.winnerTeamId,
+      .select({ id: leagueMatches.id, status: leagueMatches.status, scoreBlue: leagueMatches.scoreBlue, scoreRed: leagueMatches.scoreRed, winnerTeamId: leagueMatches.winnerTeamId, isPaused: leagueMatches.isPaused,
         pool: sql<number>`(select coalesce(sum(p.stake), 0)::int from league_predictions p join league_prediction_markets m on m.id = p.market_id where m.match_id = league_matches.id)`,
         openMarkets: sql<number>`(select count(*)::int from league_prediction_markets m where m.match_id = league_matches.id and m.status = 'open' and (m.locks_at is null or m.locks_at > now()))`,
       })

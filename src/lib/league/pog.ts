@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { leagueGames, leagueMatches, leaguePlayerStats, leaguePlayers, leaguePogAwards, leaguePogVotes } from '@/db/schema/league'
 import { LeagueError } from './http'
+import { isStaff } from './types'
 import { isUuid } from './validate'
 
 export const POG_VOTE_HOURS = 24
@@ -30,9 +31,10 @@ export async function votePog(input: { matchId: string; voterId: string; playerI
   const [match] = await db.select().from(leagueMatches).where(eq(leagueMatches.id, input.matchId)).limit(1)
   if (!match) throw new LeagueError('경기를 찾을 수 없습니다.', 404)
   if (match.status !== 'done' || !match.finalizedAt) throw new LeagueError('경기가 끝난 뒤에 투표할 수 있습니다.', 409)
+  if (match.outcome) throw new LeagueError('몰수나 부전승으로 끝난 경기는 투표하지 않습니다.', 409)
   if (now >= pogDeadline(match.finalizedAt)) throw new LeagueError('투표가 끝났습니다.', 409)
-  const [player] = await db.select({ teamId: leaguePlayers.teamId }).from(leaguePlayers).where(eq(leaguePlayers.id, playerId)).limit(1)
-  if (!player || (player.teamId !== match.blueTeamId && player.teamId !== match.redTeamId)) throw new LeagueError('이 경기에 나온 팀의 선수가 아닙니다.')
+  const [player] = await db.select({ teamId: leaguePlayers.teamId, role: leaguePlayers.role }).from(leaguePlayers).where(eq(leaguePlayers.id, playerId)).limit(1)
+  if (!player || isStaff(player.role) || (player.teamId !== match.blueTeamId && player.teamId !== match.redTeamId)) throw new LeagueError('이 경기에 나온 팀의 선수가 아닙니다.')
   await db.insert(leaguePogVotes).values({ matchId: match.id, voterId: input.voterId, playerId })
     .onConflictDoUpdate({ target: [leaguePogVotes.matchId, leaguePogVotes.voterId], set: { playerId, updatedAt: now } })
 }

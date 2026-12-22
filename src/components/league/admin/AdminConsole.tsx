@@ -5,9 +5,13 @@ import { useRouter } from 'next/navigation'
 import { callLeague } from '@/components/league/client'
 import { matchTitle } from '@/components/league/matches'
 import { TeamMark, findTeam, teamTokensCss } from '@/components/league/team'
-import { formatDateTime, toKstInput } from '@/lib/league/time'
+import { finalistCount } from '@/lib/league/bracket'
+import { rosterGaps } from '@/lib/league/roster'
+import { cupDates, firstMatchAt, isRosterLocked } from '@/lib/league/schedule'
+import { computeStandings } from '@/lib/league/standings'
+import { formatDate, formatDateTime, toKstInput } from '@/lib/league/time'
 import {
-  PLAYER_ROLES, ROLE_LABEL, STAGE_LABEL, STATUS_LABEL, TIEBREAKER_LABEL, MATCH_STAGES,
+  PLAYER_ROLES, ROLE_LABEL, STAGE_LABEL, STATUS_LABEL, MATCH_STAGES, isStaff,
   type LeagueBundle, type MatchView, type PlayerView, type SeasonView, type TeamView,
 } from '@/lib/league/types'
 import type { ClipView, MarketView } from '@/lib/league/details'
@@ -18,14 +22,14 @@ interface Overview {
   bundle: LeagueBundle
   cheers: Array<{ id: string; teamId: string; body: string; isHidden: boolean; createdAt: string; username: string | null }>
   admins: Array<{ id: string; username: string | null; displayName: string | null }>
-  playerLinks: Array<{ id: string; riotGameName: string | null; riotTagLine: string | null }>
+  playerLinks: Array<{ id: string; riotGameName: string | null; riotTagLine: string | null; approvalNote: string | null }>
   clips: ClipView[]
   markets: MarketView[]
   riotEnabled: boolean
 }
 
 const SEASON_STATUS_OPTIONS = [
-  { value: 'draft', label: '준비 중 (비공개)' }, { value: 'regular', label: '예선' }, { value: 'playoffs', label: '플레이오프' }, { value: 'done', label: '종료' },
+  { value: 'draft', label: '준비 중 (비공개)' }, { value: 'regular', label: '정규 리그' }, { value: 'playoffs', label: '파이널 라운드' }, { value: 'done', label: '종료' },
 ]
 const BEST_OF_OPTIONS = [1, 3, 5].map((value) => ({ value: String(value), label: `Bo${value}` }))
 const TEAM_FIELDS: Field[] = [
@@ -39,6 +43,7 @@ const TEAM_FIELDS: Field[] = [
   { name: 'motto', label: '출사표', wide: true },
   { name: 'intro', label: '팀 소개', type: 'textarea' },
 ]
+const APPROVAL_FIELD: Field = { name: 'approvalNote', label: '운영위원회 승인 사유 (공개하지 않음)', wide: true }
 const TABS = [['matches', '경기'], ['teams', '팀·선수'], ['clips', '클립'], ['season', '시즌'], ['cheers', '응원']] as const
 type Tab = (typeof TABS)[number][0]
 
@@ -90,8 +95,8 @@ export function AdminConsole({ seasons, initialSeasonId, isSiteAdmin }: { season
         <details className="lg-panel" open={seasons.length === 0}>
           <summary>새 시즌 만들기</summary>
           <div className="lg-pad">
-            <FieldForm submitLabel="시즌 만들기" initial={{ name: '이랑 LoL 3파전', slug: '' }} onSubmit={createSeason}
-              fields={[{ name: 'name', label: '시즌 이름', required: true }, { name: 'slug', label: '주소 (영문)', required: true, placeholder: '2027-winter' }]} />
+            <FieldForm submitLabel="시즌 만들기" initial={{ name: '작업공작소 리그컵', slug: '' }} onSubmit={createSeason}
+              fields={[{ name: 'name', label: '시즌 이름', required: true }, { name: 'slug', label: '주소 (영문)', required: true, placeholder: '2027-cup' }]} />
           </div>
         </details>
       )}
@@ -144,16 +149,29 @@ function MatchesTab({ data, save }: TabProps) {
     { name: 'bestOf', label: '경기 방식', type: 'select', options: BEST_OF_OPTIONS },
     { name: 'scheduledAt', label: '일시 (한국 시간)', type: 'datetime-local' },
     { name: 'label', label: '경기 이름 (선택)' },
+    { name: 'supervisor', label: '관전 운영위원' },
     { name: 'streamUrl', label: '중계 주소', type: 'url' },
     { name: 'discordUrl', label: '디스코드 주소', type: 'url' },
   ]
   const toValues = (match: MatchView): FormValues => ({
     stage: match.stage, round: String(match.round), blueTeamId: match.blueTeamId ?? '', redTeamId: match.redTeamId ?? '', bestOf: String(match.bestOf),
-    scheduledAt: toKstInput(match.scheduledAt), label: match.label ?? '', streamUrl: match.streamUrl ?? '', discordUrl: match.discordUrl ?? '',
+    scheduledAt: toKstInput(match.scheduledAt), label: match.label ?? '', supervisor: match.supervisor ?? '', streamUrl: match.streamUrl ?? '', discordUrl: match.discordUrl ?? '',
   })
   const payload = (values: Record<string, unknown>) => ({ ...values, bestOf: Number(values.bestOf) })
+  const drawable = !matches.some((match) => match.stage === 'regular' && match.status !== 'canceled')
+  const entrants = teams.filter((team) => !team.disbandedAt).length
   return (
     <div className="lg-stack">
+      {drawable && (
+        <section className="lg-panel lg-pad lg-stack">
+          <h2 className="lg-h2">정규 리그 대진 추첨</h2>
+          <p className="lg-small lg-muted" style={{ margin: 0 }}>등록한 팀을 무작위로 섞어 서로 두 번씩 붙는 경기를 만듭니다. 일정은 추첨 뒤에 경기마다 넣습니다.</p>
+          {entrants < 2
+            ? <p className="lg-small" style={{ margin: 0 }}>팀을 두 팀 이상 등록하면 추첨할 수 있습니다.</p>
+            : <div className="lg-actions"><ActionButton label={`${entrants}팀 추첨하기`} main confirm={`${entrants}팀으로 정규 리그 ${entrants * (entrants - 1)}경기를 만들까요?`} onAction={() => save('admin/draw', 'POST', { seasonId: season.id })} /></div>}
+        </section>
+      )}
+      <p className="lg-small lg-muted" style={{ margin: 0 }}>일정을 바꾸면 경기 2일 전까지 두 팀에 알려야 합니다.</p>
       <details className="lg-panel">
         <summary>경기 추가</summary>
         <div className="lg-pad">
@@ -180,7 +198,10 @@ function MatchesTab({ data, save }: TabProps) {
 }
 
 function TeamsTab({ data, save }: TabProps) {
-  const { teams, players, season } = data.bundle
+  const { teams, players, season, matches } = data.bundle
+  const first = firstMatchAt(season, matches)
+  const locked = isRosterLocked(first)
+  const approval = locked ? [APPROVAL_FIELD] : []
   const toValues = (team: TeamView): FormValues => ({
     name: team.name, shortName: team.shortName, slug: team.slug, sortOrder: String(team.sortOrder), color: team.color, colorDark: team.colorDark,
     emblemUrl: team.emblemUrl ?? '', motto: team.motto ?? '', intro: team.intro ?? '',
@@ -192,10 +213,12 @@ function TeamsTab({ data, save }: TabProps) {
     { name: 'riotGameName', label: 'Riot ID' },
     { name: 'riotTagLine', label: '태그 (# 뒤)' },
     { name: 'isCaptain', label: '주장', type: 'checkbox' },
+    { name: 'isMember', label: '작업공작소 소속', type: 'checkbox' },
+    ...approval,
   ]
   const playerValues = (player: PlayerView): FormValues => {
     const link = data.playerLinks.find((item) => item.id === player.id)
-    return { nickname: player.nickname, role: player.role, teamId: player.teamId, riotGameName: link?.riotGameName ?? '', riotTagLine: link?.riotTagLine ?? '', isCaptain: player.isCaptain }
+    return { nickname: player.nickname, role: player.role, teamId: player.teamId, riotGameName: link?.riotGameName ?? '', riotTagLine: link?.riotTagLine ?? '', isCaptain: player.isCaptain, isMember: player.isMember }
   }
   const [tierResult, setTierResult] = useState('')
   const readTiers = async () => {
@@ -207,39 +230,55 @@ function TeamsTab({ data, save }: TabProps) {
   return (
     <div className="lg-stack">
       {data.riotEnabled && <div className="lg-actions"><ActionButton label="Riot 티어 읽기" onAction={readTiers} /><span className="lg-small lg-muted">{tierResult || '하루에 한 번만 새로 읽습니다.'}</span></div>}
-      {teams.length < 3 && (
-        <details className="lg-panel" open={teams.length === 0}>
-          <summary>팀 추가</summary>
-          <div className="lg-pad">
+      <p className="lg-small" style={{ margin: 0 }}>
+        {first ? `명단 확정일은 ${formatDate(`${cupDates(first).roster}T00:00:00+09:00`)}입니다. ` : '첫 경기 날짜나 시즌 시작일을 정하면 명단 확정일이 정해집니다. '}
+        {locked && '확정일이 지나 명단, 팀명, 팀 컬러를 바꾸려면 운영위원회 승인 사유를 적어야 합니다.'}
+      </p>
+      <details className="lg-panel" open={teams.length === 0}>
+        <summary>팀 추가</summary>
+        <div className="lg-pad">
             <FieldForm fields={TEAM_FIELDS} submitLabel="팀 추가" resetOnSuccess initial={{ color: '#3B82F6', colorDark: '#60A5FA', sortOrder: String(teams.length) }}
               onSubmit={(values) => save('admin/teams', 'POST', { ...values, sortOrder: values.sortOrder ?? teams.length, seasonId: season.id })} />
-          </div>
-        </details>
-      )}
+        </div>
+      </details>
       {teams.map((team) => {
-        const roster = players.filter((player) => player.teamId === team.id)
+        const everyone = players.filter((player) => player.teamId === team.id)
+        const roster = everyone.filter((player) => player.isActive)
+        const former = everyone.filter((player) => !player.isActive)
+        const gaps = team.disbandedAt ? [] : rosterGaps(roster)
         return (
           <details key={team.id} className="lg-panel">
-            <summary>{team.name} <span className="lg-small lg-muted">선수 {roster.length}명</span></summary>
+            <summary>{team.name} <span className="lg-small lg-muted">{team.disbandedAt ? '해체' : `선수 ${roster.filter((player) => !isStaff(player.role)).length}명${gaps.length ? ' · 확인 필요' : ''}`}</span></summary>
             <div className="lg-pad lg-stack">
-              <FieldForm key={JSON.stringify(team)} fields={TEAM_FIELDS} initial={toValues(team)} submitLabel="팀 저장" onSubmit={(values) => save(`admin/teams/${team.id}`, 'PATCH', { ...values, sortOrder: values.sortOrder ?? 0 })}>
+              {gaps.length > 0 && <p className="lg-error">{gaps.join(' ')}</p>}
+              <FieldForm key={JSON.stringify(team)} fields={[...TEAM_FIELDS, ...approval]} initial={toValues(team)} submitLabel="팀 저장" onSubmit={(values) => save(`admin/teams/${team.id}`, 'PATCH', { ...values, sortOrder: values.sortOrder ?? 0 })}>
+                {team.disbandedAt
+                  ? <ActionButton label="해체 취소" confirm="해체를 취소할까요? 이미 부전승으로 끝난 경기는 경기 탭에서 결과 정정을 눌러야 되돌아갑니다." onAction={() => save(`admin/teams/${team.id}`, 'PATCH', { disbanded: false })} />
+                  : <ActionButton label="해체 처리" danger confirm={`${team.name}을(를) 해체로 처리할까요? 치른 경기 기록은 남습니다. 아직 시작하지 않은 파이널 라운드 경기는 상대 팀이 부전승으로 이깁니다.`} onAction={() => save(`admin/teams/${team.id}`, 'PATCH', { disbanded: true })} />}
                 <ActionButton label="팀 삭제" danger confirm={`${team.name}과 소속 선수를 지울까요? 되돌릴 수 없습니다.`} onAction={() => save(`admin/teams/${team.id}`, 'DELETE')} />
               </FieldForm>
-              <h3 className="lg-h2">선수</h3>
+              <h3 className="lg-h2">명단</h3>
               {roster.map((player) => (
                 <details key={player.id} className="lg-panel">
                   <summary>{ROLE_LABEL[player.role]} · {player.nickname}{player.isCaptain ? ' (주장)' : ''}</summary>
                   <div className="lg-pad">
-                    <FieldForm key={JSON.stringify(player)} fields={playerFields} initial={playerValues(player)} submitLabel="선수 저장" onSubmit={(values) => save(`admin/players/${player.id}`, 'PATCH', values)}>
-                      <ActionButton label="선수 삭제" danger confirm={`${player.nickname} 선수를 지울까요?`} onAction={() => save(`admin/players/${player.id}`, 'DELETE')} />
+                    <FieldForm key={JSON.stringify(player)} fields={playerFields} initial={playerValues(player)} submitLabel="저장" onSubmit={(values) => save(`admin/players/${player.id}`, 'PATCH', values)}>
+                      <RemovePlayer player={player} locked={locked} save={save} />
+                      {!locked && <ActionButton label="삭제" danger confirm={`${player.nickname} 선수를 지울까요?`} onAction={() => save(`admin/players/${player.id}`, 'DELETE')} />}
                     </FieldForm>
                   </div>
                 </details>
               ))}
+              {former.map((player) => (
+                <div key={player.id} className="lg-panel lg-row">
+                  <span className="grow lg-muted">{player.nickname}<br /><span className="lg-small">명단에서 뺀 사람{data.playerLinks.find((item) => item.id === player.id)?.approvalNote && ` · ${data.playerLinks.find((item) => item.id === player.id)?.approvalNote}`}</span></span>
+                  {!locked && <ActionButton label="다시 등록" onAction={() => save(`admin/players/${player.id}`, 'PATCH', { isActive: true })} />}
+                </div>
+              ))}
               <details className="lg-panel">
-                <summary>선수 추가</summary>
+                <summary>선수·감독·코치 추가</summary>
                 <div className="lg-pad">
-                  <FieldForm fields={playerFields} submitLabel="선수 추가" resetOnSuccess initial={{ role: 'TOP', teamId: team.id, isCaptain: false }} onSubmit={(values) => save('admin/players', 'POST', { ...values, seasonId: season.id })} />
+                  <FieldForm fields={playerFields} submitLabel="추가" resetOnSuccess initial={{ role: 'TOP', teamId: team.id, isCaptain: false, isMember: false }} onSubmit={(values) => save('admin/players', 'POST', { ...values, seasonId: season.id })} />
                 </div>
               </details>
             </div>
@@ -250,8 +289,20 @@ function TeamsTab({ data, save }: TabProps) {
   )
 }
 
+/** 이미 뛴 기록을 지우지 않고 명단에서만 뺀다. 명단 확정 뒤에는 승인 사유를 함께 받는다. */
+function RemovePlayer({ player, locked, save }: { player: PlayerView; locked: boolean; save: Save }) {
+  const [reason, setReason] = useState('')
+  return (
+    <>
+      {locked && <input className="lg-input" style={{ width: 220 }} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="명단에서 빼는 승인 사유" aria-label="명단에서 빼는 승인 사유" maxLength={200} />}
+      <ActionButton label="명단에서 빼기" danger confirm={`${player.nickname}을(를) 명단에서 뺄까요? 경기 기록은 남습니다.`}
+        onAction={() => save(`admin/players/${player.id}`, 'PATCH', { isActive: false, ...(reason.trim() ? { approvalNote: reason } : {}) })} />
+    </>
+  )
+}
+
 function SeasonTab({ data, save, isSiteAdmin }: TabProps & { isSiteAdmin: boolean }) {
-  const { season, teams } = data.bundle
+  const { season, teams, matches } = data.bundle
   const { rules } = season
   const saveRules = (values: Record<string, unknown>) => save(`admin/seasons/${season.id}`, 'PATCH', {
     rules: {
@@ -260,10 +311,14 @@ function SeasonTab({ data, save, isSiteAdmin }: TabProps & { isSiteAdmin: boolea
       points: { signup: values.signup, daily: values.daily, minStake: values.minStake },
     },
   })
-  const saveOrder = (values: Record<string, unknown>) => {
-    const manualOrder = [values.first, values.second, values.third].filter(Boolean)
-    return save(`admin/seasons/${season.id}`, 'PATCH', { rules: { ...rules, manualOrder } })
-  }
+  const standings = computeStandings(teams.map((team) => team.id), matches, rules)
+  // 두 팀 동률은 순위 결정전으로 가르므로 세 팀 이상만 여기서 정한다
+  const ties = Array.from(new Set(standings.filter((row) => row.played > 0).map((row) => row.points)))
+    .map((points) => standings.filter((row) => row.points === points).map((row) => row.teamId)).filter((group) => group.length > 2)
+  const picked = (values: Record<string, unknown>, count: number) => Array.from({ length: count }, (_, index) => values[`rank${index}`]).filter(Boolean) as string[]
+  const rankFields = (count: number, options: TeamView[]): Field[] => Array.from({ length: count }, (_, index) => ({ name: `rank${index}`, label: `${index + 1}번째`, type: 'select' as const, options: teamOptions(options, '정하지 않음') }))
+  const rankValues = (ids: string[]): FormValues => Object.fromEntries(ids.map((id, index) => [`rank${index}`, id]))
+  const patchRules = (patch: Partial<typeof rules>) => save(`admin/seasons/${season.id}`, 'PATCH', { rules: { ...rules, ...patch } })
   return (
     <div className="lg-stack">
       <section className="lg-panel lg-pad">
@@ -273,7 +328,7 @@ function SeasonTab({ data, save, isSiteAdmin }: TabProps & { isSiteAdmin: boolea
           fields={[
             { name: 'name', label: '시즌 이름', required: true }, { name: 'slug', label: '주소 (영문)', required: true },
             { name: 'status', label: '상태', type: 'select', options: SEASON_STATUS_OPTIONS },
-            { name: 'startsAt', label: '시작', type: 'datetime-local' }, { name: 'endsAt', label: '종료', type: 'datetime-local' },
+            { name: 'startsAt', label: '시작 (첫 경기 예정일)', type: 'datetime-local' }, { name: 'endsAt', label: '종료', type: 'datetime-local' },
           ]} />
       </section>
       <section className="lg-panel lg-pad">
@@ -287,16 +342,24 @@ function SeasonTab({ data, save, isSiteAdmin }: TabProps & { isSiteAdmin: boolea
           fields={[
             { name: 'pointsWin', label: '승리 승점', type: 'number', required: true }, { name: 'pointsLoss', label: '패배 승점', type: 'number', required: true },
             { name: 'eventPointsWin', label: '이벤트 승리 점수', type: 'number', required: true },
-            { name: 'regular', label: '예선 방식', type: 'select', options: BEST_OF_OPTIONS }, { name: 'semi', label: '플레이오프 방식', type: 'select', options: BEST_OF_OPTIONS }, { name: 'final', label: '결승 방식', type: 'select', options: BEST_OF_OPTIONS },
+            { name: 'regular', label: '정규 리그 방식', type: 'select', options: BEST_OF_OPTIONS }, { name: 'semi', label: '준결승 방식', type: 'select', options: BEST_OF_OPTIONS }, { name: 'final', label: '결승 방식', type: 'select', options: BEST_OF_OPTIONS },
             { name: 'signup', label: '예측 첫 참여 포인트', type: 'number', required: true }, { name: 'daily', label: '출석 포인트', type: 'number', required: true }, { name: 'minStake', label: '최소 베팅', type: 'number', required: true },
           ]} />
       </section>
+      {ties.map((group) => (
+        <section key={group.join()} className="lg-panel lg-pad">
+          <h2 className="lg-h2">동률 순위 정하기</h2>
+          <p className="lg-small lg-muted" style={{ margin: '4px 0 12px' }}>{group.map((id) => findTeam(teams, id)?.name).join(', ')}의 승점이 같습니다. 세 팀 이상이 같으면 운영위원회가 정한 순서로 순위를 매깁니다.</p>
+          <FieldForm submitLabel="순서 저장" fields={rankFields(group.length, teams.filter((team) => group.includes(team.id)))} initial={rankValues(rules.manualOrder.filter((id) => group.includes(id)))}
+            onSubmit={(values) => patchRules({ manualOrder: [...rules.manualOrder.filter((id) => !group.includes(id)), ...picked(values, group.length)] })} />
+        </section>
+      ))}
       <section className="lg-panel lg-pad">
-        <h2 className="lg-h2">동점 순위 정하기</h2>
-        <p className="lg-small lg-muted" style={{ margin: '4px 0 12px' }}>승점이 같으면 {rules.tiebreakers.map((item) => TIEBREAKER_LABEL[item]).join(' → ')} 순서로 봅니다. 앞의 기준으로 못 가린 팀에만 아래 순서를 씁니다.</p>
-        <FieldForm submitLabel="순서 저장" onSubmit={saveOrder}
-          initial={{ first: rules.manualOrder[0] ?? '', second: rules.manualOrder[1] ?? '', third: rules.manualOrder[2] ?? '' }}
-          fields={[['first', '먼저'], ['second', '그다음'], ['third', '마지막']].map(([name, label]) => ({ name, label, type: 'select' as const, options: teamOptions(teams, '정하지 않음') }))} />
+        <h2 className="lg-h2">파이널 라운드 진출팀</h2>
+        <p className="lg-small lg-muted" style={{ margin: '4px 0 12px' }}>
+          {finalistCount(teams.length) === null ? '아홉 팀 이상이라 운영위원회가 진출팀을 정해야 합니다.' : `지금 ${teams.length}팀이라 상위 ${finalistCount(teams.length)}팀이 자동으로 올라갑니다. 팀 해체처럼 운영위원회가 따로 정할 때만 고르세요.`} 순위 순서로 2팀 또는 4팀을 고르면 정규 리그 결과 대신 이 순서로 대진을 만듭니다. 모두 비우면 순위로 돌아갑니다.
+        </p>
+        <FieldForm submitLabel="진출팀 저장" fields={rankFields(4, teams)} initial={rankValues(rules.finalists)} onSubmit={(values) => patchRules({ finalists: picked(values, 4) })} />
       </section>
       <section className="lg-panel">
         <h2 className="lg-h2 lg-pad">대회 운영진</h2>

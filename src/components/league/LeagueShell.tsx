@@ -14,6 +14,7 @@ const TABS = [
   { href: '/league/predict', label: '예측' },
   { href: '/league/clips', label: '클립' },
   { href: '/league/board', label: '응원' },
+  { href: '/league/rules', label: '규정' },
 ]
 const COLOR_KEY = 'irang-league-color'
 

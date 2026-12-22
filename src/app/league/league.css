@@ -1,6 +1,6 @@
-/* 이랑 LoL 3파전 (/league) — 스코프: [data-section='league']
+/* 작업공작소 리그컵 (/league) — 스코프: [data-section='league']
    이랑위키 다크 토큰을 그대로 쓰고 기본을 다크로 둔다. 라이트는 화면 안의 전환 버튼으로 고른 사람에게만.
-   리그 전용 색은 팀 컬러 세 개(--league-team-a/b/c)뿐이다. 값은 layout 이 DB 의 팀 컬러로 채운다.
+   리그 전용 색은 팀 컬러(--league-team-0, 1, 2…)뿐이다. 값은 layout 이 DB 의 팀 컬러로 채운다.
    팀 컬러는 면·선에만 쓰고 글자는 잉크 색으로 둔다(라이트에서 대비가 부족한 색이 있다). */
 :root[data-section='league'], [data-section='league'] {
   --wiki-bg-deep:#111318; --wiki-bg:#17191E; --wiki-bg-2:#20232A; --wiki-panel:#1B1E24; --wiki-field:#15171B;
@@ -150,6 +150,17 @@ a.lg-match:hover { background:var(--wiki-bg-2); }
   .lg-bracket > :first-child { position:relative; }
   .lg-bracket > :first-child::after { content:''; position:absolute; left:100%; top:50%; width:48px; border-top:2px solid var(--wiki-rule-strong); }
 }
+
+/* 최종 순위 */
+.lg-champion { display:flex; flex-wrap:wrap; align-items:center; gap:16px 20px; padding:22px 20px; border-left:4px solid var(--team); background:color-mix(in srgb,var(--team) var(--league-tint),var(--wiki-panel)); }
+.lg-champion__name { font-size:clamp(1.75rem,6vw,2.75rem); }
+.lg-champion dl { margin-left:auto; }
+
+/* 규정 */
+.lg-rules { display:grid; gap:28px; max-width:72ch; }
+.lg-rules h2 { margin:0 0 8px; }
+.lg-rules ul { margin:0; padding-left:1.2em; display:grid; gap:6px; list-style:disc; }
+.lg-rules li::marker { color:var(--wiki-ink-muted); }
 
 /* 팀·선수 */
 .lg-teams { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }

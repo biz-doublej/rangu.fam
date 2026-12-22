@@ -13,7 +13,7 @@ import {
 import type { GoldPoint, LeagueRules, MarketOption, MatchObjectives, TierInfo } from '@/lib/league/types'
 
 /**
- * 이랑 LoL 3파전 대회(/league).
+ * 작업공작소 리그컵(/league).
  *
  * - 사용자 참조는 전부 wiki_users.id 를 가리키는 soft ref (FK 없음).
  * - 포인트 잔액은 저장하지 않는다. league_points_ledger 의 sum(delta) 가 잔액이다.
@@ -49,6 +49,10 @@ export const leagueTeams = pgTable(
     motto: text('motto'),
     intro: text('intro'),
     sortOrder: integer('sort_order').notNull().default(0),
+    /** 해체를 선언한 시각(규정 제45·46조). 치른 경기 기록은 그대로 둔다. */
+    disbandedAt: timestamp('disbanded_at', { withTimezone: true }),
+    /** 명단 확정 뒤 팀명·컬러를 바꾼 운영위 승인 사유. 공개하지 않는다. */
+    approvalNote: text('approval_note'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -66,8 +70,14 @@ export const leaguePlayers = pgTable(
     riotGameName: text('riot_game_name'),
     riotTagLine: text('riot_tag_line'),
     puuid: text('puuid'),
-    role: text('role').notNull().default('SUB'), // 'TOP'|'JGL'|'MID'|'ADC'|'SUP'|'SUB'
+    role: text('role').notNull().default('SUB'), // 'TOP'|'JGL'|'MID'|'ADC'|'SUP'|'SUB'|'HEAD'(감독)|'COACH'
     isCaptain: boolean('is_captain').notNull().default(false),
+    /** 작업공작소 소속. 팀마다 한 명 이상이어야 한다(제4조). */
+    isMember: boolean('is_member').notNull().default(false),
+    /** false 면 명단에서 빠진 사람. 이미 뛴 경기 기록 때문에 행은 남긴다. */
+    isActive: boolean('is_active').notNull().default(true),
+    /** 명단 확정 뒤 변경을 허락한 운영위 승인 사유(제9조). 부상 등 개인 사정이라 공개하지 않는다. */
+    approvalNote: text('approval_note'),
     tierCache: jsonb('tier_cache').$type<TierInfo | null>(),
     tierCachedAt: timestamp('tier_cached_at', { withTimezone: true }),
     mostChamps: text('most_champs').array().notNull().default([]),
@@ -82,7 +92,7 @@ export const leagueMatches = pgTable(
   {
     id: id(),
     seasonId: uuid('season_id').notNull().references(() => leagueSeasons.id, { onDelete: 'cascade' }),
-    stage: text('stage').notNull().default('regular'), // 'regular'|'semi'|'final'|'event'
+    stage: text('stage').notNull().default('regular'), // 'regular'|'tiebreak'|'semi'|'final'|'event'
     round: integer('round').notNull().default(1),
     label: text('label'),
     blueTeamId: uuid('blue_team_id').references(() => leagueTeams.id, { onDelete: 'restrict' }),
@@ -96,6 +106,13 @@ export const leagueMatches = pgTable(
     streamUrl: text('stream_url'),
     discordUrl: text('discord_url'),
     finalizedAt: timestamp('finalized_at', { withTimezone: true }),
+    /** 진행 중 일시 중단(제37조). LIVE 일 때만 참이다. */
+    isPaused: boolean('is_paused').notNull().default(false),
+    /** 관전·감독하는 운영위원 이름(제25조) */
+    supervisor: text('supervisor'),
+    outcome: text('outcome'), // null(정상)|'forfeit'(몰수)|'walkover'(상대 해체로 부전승)
+    /** 몰수 사유. 공개한다. */
+    outcomeNote: text('outcome_note'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

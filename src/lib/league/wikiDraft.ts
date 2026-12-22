@@ -1,7 +1,7 @@
 import type { AwardView, ClipView, GameDetail } from './details'
 import { NO_BAN, championName, type ChampionData } from './draft'
 import { formatDateTime, formatDuration } from './time'
-import { matchTitle, type LeagueBundle, type MatchView } from './types'
+import { OUTCOME_LABEL, matchTitle, type LeagueBundle, type MatchView } from './types'
 
 /** 이름에 위키 문법 기호가 있어도 표와 링크가 깨지지 않게 한다. */
 const safe = (value: string) => value.replace(/[|[\]{}<>\n]/g, ' ').trim()
@@ -22,6 +22,8 @@ export function buildWikiDraft({ bundle, match, games, champions, award, clips }
     row("'''방식'''", `Bo${match.bestOf}`),
     row("'''결과'''", `${team(match.blueTeamId)} ${match.scoreBlue} : ${match.scoreRed} ${team(match.redTeamId)}`),
     row("'''승리'''", team(match.winnerTeamId)),
+    ...(match.outcome ? [row("'''비고'''", [OUTCOME_LABEL[match.outcome], match.outcomeNote && safe(match.outcomeNote)].filter(Boolean).join(', '))] : []),
+    ...(match.supervisor ? [row("'''관전 운영위원'''", safe(match.supervisor))] : []),
     ...(award ? [row("'''POG'''", player(award.playerId))] : []),
   ]
   for (const game of games) {

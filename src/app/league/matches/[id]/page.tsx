@@ -16,6 +16,7 @@ import { pogDeadline } from '@/lib/league/pog'
 import { loadLeague } from '@/lib/league/queries'
 import { headToHead } from '@/lib/league/stats'
 import { formatDateTime } from '@/lib/league/time'
+import { isStaff } from '@/lib/league/types'
 
 type Props = { params: { id: string } }
 
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await findMatch(params.id)
   if (!found) return {}
   const { match, bundle: { teams, season } } = found
-  const versus = [match.blueTeamId, match.redTeamId].map((id) => findTeam(teams, id)?.name ?? '미정').join(match.status === 'done' ? ` ${match.scoreBlue}:${match.scoreRed} ` : ' vs ')
+  const versus = [match.blueTeamId, match.redTeamId].map((id) => findTeam(teams, id)?.name ?? '미정').join(match.status === 'done' && match.outcome !== 'walkover' ? ` ${match.scoreBlue}:${match.scoreRed} ` : ' vs ')
   const description = `${matchTitle(match)}${match.scheduledAt ? `, ${formatDateTime(match.scheduledAt)}` : ''}`
   return { title: versus, description, openGraph: { title: `${versus} | ${season.name}`, description, siteName: season.name, type: 'website', locale: 'ko_KR' } }
 }
@@ -46,18 +47,18 @@ export default async function LeagueMatchPage({ params }: Props) {
   const markets = allMarkets.filter((market) => market.matchId === match.id && !(market.status === 'void' && market.voidReason === 'canceled' && !market.mine))
   const clips = highlights.clips.filter((clip) => clip.matchId === match.id)
   const played = new Set(games.flatMap((game) => game.stats.map((line) => line.playerId)))
-  const candidates = players.filter((player) => (played.size ? played.has(player.id) : player.teamId === match.blueTeamId || player.teamId === match.redTeamId))
+  const candidates = players.filter((player) => !isStaff(player.role) && (played.size ? played.has(player.id) : player.isActive && (player.teamId === match.blueTeamId || player.teamId === match.redTeamId)))
     .sort((a, b) => Number(b.teamId === match.blueTeamId) - Number(a.teamId === match.blueTeamId))
   // 끝난 경기는 결과가 먼저다. 상대 전적은 경기 전과 진행 중에만 보여준다
   const rivals = match.blueTeamId && match.redTeamId && match.status !== 'done' ? headToHead(match.blueTeamId, [match.redTeamId], matches).filter((row) => row.wins + row.losses > 0) : []
-  const deadline = match.status === 'done' && match.finalizedAt ? pogDeadline(match.finalizedAt) : null
+  const deadline = match.status === 'done' && !match.outcome && match.finalizedAt ? pogDeadline(match.finalizedAt) : null
   return (
     <>
       <LiveRefresh enabled={match.status === 'live' || match.status === 'scheduled'} />
       <h1 className="sr-only">{matchTitle(match)}</h1>
       <MatchHero teams={teams} match={match} />
       {rivals.length > 0 && <section><div className="lg-head"><h2>상대 전적</h2></div><H2HPanel teams={teams} teamId={match.blueTeamId!} rows={rivals} /></section>}
-      {(games.length > 0 || match.status === 'done' || match.status === 'live') && <section><div className="lg-head"><h2>세트</h2></div><GameTabs games={games} teams={teams} players={players} champions={champions} /></section>}
+      {(games.length > 0 || (match.status === 'done' && !match.outcome) || match.status === 'live') && <section><div className="lg-head"><h2>세트</h2></div><GameTabs games={games} teams={teams} players={players} champions={champions} /></section>}
       {deadline && candidates.length > 0 && (
         <section>
           <div className="lg-head"><h2>POG</h2></div>
