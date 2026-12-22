@@ -177,3 +177,62 @@ a.lg-team:hover { background:var(--wiki-bg-2); }
 .lg-row + .lg-row { border-top:1px solid var(--wiki-rule); }
 .lg-row > .grow { flex:1; min-width:0; }
 .lg details > summary { cursor:pointer; padding:12px 16px; font-weight:600; }
+
+/* 경기 상세 */
+.lg-h3 { font-size:.9375rem; font-weight:700; margin:0 0 10px; }
+.lg-champ { display:inline-grid; place-items:center; flex:none; border-radius:6px; object-fit:cover; background:var(--wiki-bg-2); color:var(--wiki-ink-muted); font-size:.6875rem; }
+.lg-draft { display:grid; gap:12px; }
+@media (min-width:720px) { .lg-draft { grid-template-columns:1fr 1fr; } }
+.lg-draft__side { padding:14px; border-top:4px solid var(--team); display:grid; gap:14px; align-content:start; }
+.lg-draft ul, .lg-draft ol { list-style:none; margin:0; padding:0; }
+.lg-draft__bans { display:flex; gap:10px; }
+.lg-draft__bans li { display:grid; justify-items:center; font-size:.75rem; color:var(--wiki-ink-muted); }
+.lg-draft__bans .lg-champ { filter:grayscale(1); opacity:.75; }
+.lg-draft__picks { display:grid; gap:8px; }
+.lg-draft__picks li { display:grid; grid-template-columns:20px 40px minmax(0,1fr); gap:10px; align-items:center; line-height:1.35; }
+.lg-versus { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-variant-numeric:tabular-nums; }
+.lg-versus td, .lg-versus th { padding:9px 12px; text-align:center; vertical-align:top; }
+.lg-versus tbody > tr > * { border-top:1px solid var(--wiki-rule); }
+.lg-versus tbody th { font-weight:400; font-size:.8125rem; color:var(--wiki-ink-muted); }
+.lg-versus td { color:var(--wiki-ink-soft); font-size:1.0625rem; }
+.lg-versus .is-ahead { color:var(--wiki-ink); font-weight:700; }
+.lg-versus__note { display:block; font-weight:400; }
+.lg-statrow td:first-child { box-shadow:inset 3px 0 var(--team); }
+.lg-pog { border-left:4px solid var(--team); }
+.lg-pog__name { font-size:1.5rem; }
+
+/* 예측 */
+.lg-market { display:grid; gap:10px; padding:14px 16px; }
+.lg-market + .lg-market { border-top:1px solid var(--wiki-rule); }
+.lg-market__match { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:12px 16px; border-bottom:1px solid var(--wiki-rule); }
+.lg-market__options { display:grid; gap:8px; }
+.lg-market__option { --team:var(--wiki-rule-strong); position:relative; isolation:isolate; overflow:hidden; display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; min-height:42px; padding:8px 12px; text-align:left; border:1px solid var(--wiki-rule-strong); border-radius:6px; background:none; color:var(--wiki-ink); font-size:.875rem; }
+button.lg-market__option { cursor:pointer; }
+button.lg-market__option:hover { border-color:var(--wiki-ink-muted); }
+.lg-market__option[aria-pressed='true'], .lg-market__option.is-mine { border-color:var(--wiki-ink); box-shadow:inset 0 0 0 1px var(--wiki-ink); }
+.lg-market__option > :last-child { flex:none; }
+.lg-market__fill { position:absolute; inset:0 auto 0 0; z-index:-1; background:color-mix(in srgb,var(--team) var(--league-tint),transparent); }
+.lg-table .is-me td { background:var(--wiki-accent-soft); }
+
+/* 클립 */
+.lg-clips { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.lg-clip { overflow:hidden; display:grid; align-content:start; }
+.lg-clip:hover { background:var(--wiki-bg-2); }
+.lg-clip img, .lg-clip__blank { width:100%; aspect-ratio:16/9; object-fit:cover; background:var(--wiki-bg-2); }
+.lg-clip__blank { display:grid; place-items:center; color:var(--wiki-ink-muted); }
+.lg-clip__text { display:grid; gap:2px; padding:10px 12px; }
+
+/* 결과 입력 */
+.lg-slots { display:grid; gap:6px; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); }
+.lg-slot { display:grid; justify-items:center; gap:3px; padding:6px 2px; border:1px solid var(--wiki-rule-strong); border-top:3px solid var(--team); border-radius:6px; background:none; color:var(--wiki-ink); font-size:.6875rem; cursor:pointer; }
+.lg-slot[aria-pressed='true'] { outline:2px solid var(--wiki-accent); outline-offset:1px; }
+.lg-picker { display:grid; gap:6px; grid-template-columns:repeat(auto-fill,minmax(58px,1fr)); max-height:260px; overflow-y:auto; }
+.lg-picker button { display:grid; justify-items:center; gap:2px; padding:4px 2px; border:0; border-radius:6px; background:none; color:var(--wiki-ink-soft); font-size:.6875rem; cursor:pointer; }
+.lg-picker button:hover:not(:disabled) { background:var(--wiki-bg-2); }
+.lg-picker button:disabled { opacity:.25; cursor:not-allowed; }
+.lg-entry { display:grid; gap:6px; }
+.lg-entry .lg-input { min-height:32px; padding:4px 6px; }
+.lg-entry table { border-collapse:collapse; min-width:720px; width:100%; }
+.lg-entry th { font-size:.75rem; font-weight:500; color:var(--wiki-ink-muted); text-align:left; padding:2px 4px; }
+.lg-entry td { padding:2px 4px; }
+.lg-entry td.n { width:78px; }

@@ -10,6 +10,8 @@ import {
   PLAYER_ROLES, ROLE_LABEL, STAGE_LABEL, STATUS_LABEL, TIEBREAKER_LABEL, MATCH_STAGES,
   type LeagueBundle, type MatchView, type PlayerView, type SeasonView, type TeamView,
 } from '@/lib/league/types'
+import type { ClipView, MarketView } from '@/lib/league/details'
+import { MarketControls, MatchControls } from './MatchControls'
 import { FieldForm, type Field, type FormValues } from './FieldForm'
 
 interface Overview {
@@ -17,6 +19,8 @@ interface Overview {
   cheers: Array<{ id: string; teamId: string; body: string; isHidden: boolean; createdAt: string; username: string | null }>
   admins: Array<{ id: string; username: string | null; displayName: string | null }>
   playerLinks: Array<{ id: string; riotGameName: string | null; riotTagLine: string | null }>
+  clips: ClipView[]
+  markets: MarketView[]
 }
 
 const SEASON_STATUS_OPTIONS = [
@@ -34,7 +38,7 @@ const TEAM_FIELDS: Field[] = [
   { name: 'motto', label: '출사표', wide: true },
   { name: 'intro', label: '팀 소개', type: 'textarea' },
 ]
-const TABS = [['matches', '경기'], ['teams', '팀·선수'], ['season', '시즌'], ['cheers', '응원']] as const
+const TABS = [['matches', '경기'], ['teams', '팀·선수'], ['clips', '클립'], ['season', '시즌'], ['cheers', '응원']] as const
 type Tab = (typeof TABS)[number][0]
 
 const teamOptions = (teams: TeamView[], empty: string) => [{ value: '', label: empty }, ...teams.map((team) => ({ value: team.id, label: team.name }))]
@@ -99,6 +103,7 @@ export function AdminConsole({ seasons, initialSeasonId, isSiteAdmin }: { season
           </div>
           {tab === 'matches' && <MatchesTab data={data} save={save} />}
           {tab === 'teams' && <TeamsTab data={data} save={save} />}
+          {tab === 'clips' && <ClipsTab data={data} save={save} />}
           {tab === 'season' && <SeasonTab data={data} save={save} isSiteAdmin={isSiteAdmin} />}
           {tab === 'cheers' && <CheersTab data={data} save={save} />}
         </React.Fragment>
@@ -107,7 +112,7 @@ export function AdminConsole({ seasons, initialSeasonId, isSiteAdmin }: { season
   )
 }
 
-type Save = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) => Promise<string | undefined>
+export type Save = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) => Promise<string | undefined>
 interface TabProps { data: Overview; save: Save }
 
 /** 실패하면 단추 옆에 이유를 보여준다. confirm 이 있으면 먼저 묻는다. */
@@ -163,23 +168,12 @@ function MatchesTab({ data, save }: TabProps) {
             <span className="lg-muted lg-small lg-num"> {match.scheduledAt ? formatDateTime(match.scheduledAt) : '일정 미정'} · {STATUS_LABEL[match.status]}</span>
           </summary>
           <div className="lg-pad lg-stack">
-            <MatchActions match={match} save={save} />
+            <MatchControls match={match} teams={teams} save={save} />
+            <MarketControls match={match} markets={data.markets.filter((market) => market.matchId === match.id)} save={save} />
             <FieldForm key={JSON.stringify(match)} fields={fields} initial={toValues(match)} submitLabel="일정 저장" onSubmit={(values) => save(`admin/matches/${match.id}`, 'PATCH', payload(values))} />
           </div>
         </details>
       ))}
-    </div>
-  )
-}
-
-function MatchActions({ match, save }: { match: MatchView; save: Save }) {
-  const setStatus = (status: string) => save(`admin/matches/${match.id}`, 'PATCH', { status })
-  return (
-    <div className="lg-actions">
-      {match.status === 'scheduled' && <ActionButton label="LIVE로 전환" main onAction={() => setStatus('live')} />}
-      {(match.status === 'live' || match.status === 'canceled') && <ActionButton label="예정으로 되돌리기" onAction={() => setStatus('scheduled')} />}
-      {(match.status === 'scheduled' || match.status === 'live') && <ActionButton label="경기 취소" danger confirm="이 경기를 취소할까요?" onAction={() => setStatus('canceled')} />}
-      <ActionButton label="삭제" danger confirm="이 경기를 지울까요? 되돌릴 수 없습니다." onAction={() => save(`admin/matches/${match.id}`, 'DELETE')} />
     </div>
   )
 }
@@ -306,6 +300,32 @@ function SeasonTab({ data, save, isSiteAdmin }: TabProps & { isSiteAdmin: boolea
         ))}
         {isSiteAdmin && <div className="lg-pad"><FieldForm fields={[{ name: 'username', label: '위키 사용자 이름', required: true }]} initial={{}} submitLabel="운영진 추가" resetOnSuccess onSubmit={(values) => save('admin/admins', 'POST', { ...values, seasonId: season.id })} /></div>}
       </section>
+    </div>
+  )
+}
+
+function ClipsTab({ data, save }: TabProps) {
+  const { matches, players, season } = data.bundle
+  return (
+    <div className="lg-stack">
+      <section className="lg-panel lg-pad">
+        <FieldForm submitLabel="클립 등록" resetOnSuccess initial={{}} onSubmit={(values) => save('admin/clips', 'POST', { ...values, seasonId: season.id })}
+          fields={[
+            { name: 'title', label: '제목', required: true }, { name: 'url', label: '주소 (유튜브·치지직·SOOP)', type: 'url', required: true },
+            { name: 'matchId', label: '경기', type: 'select', options: [{ value: '', label: '정하지 않음' }, ...matches.map((match) => ({ value: match.id, label: matchTitle(match) }))] },
+            { name: 'playerId', label: '선수', type: 'select', options: [{ value: '', label: '정하지 않음' }, ...players.map((player) => ({ value: player.id, label: player.nickname }))] },
+          ]} />
+      </section>
+      {data.clips.length > 0 && (
+        <div className="lg-panel">
+          {data.clips.map((clip) => (
+            <div key={clip.id} className="lg-row">
+              <a className="grow" href={clip.url} target="_blank" rel="noopener noreferrer">{clip.title}<br /><span className="lg-small lg-muted">{matches.filter((match) => match.id === clip.matchId).map(matchTitle)} {players.find((player) => player.id === clip.playerId)?.nickname}</span></a>
+              <ActionButton label="삭제" danger confirm="이 클립을 지울까요?" onAction={() => save(`admin/clips/${clip.id}`, 'DELETE')} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

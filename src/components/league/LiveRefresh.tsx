@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation'
 export function LiveRefresh({ enabled }: { enabled: boolean }) {
   const router = useRouter()
   const last = useRef<string | null>(null)
+  /** 화면 데이터는 30초 캐시라 바뀐 직후에는 옛 내용이 올 수 있다. 바뀐 뒤 몇 번 더 읽는다. */
+  const refreshes = useRef(0)
   useEffect(() => {
     if (!enabled) return
     const check = async () => {
@@ -14,8 +16,12 @@ export function LiveRefresh({ enabled }: { enabled: boolean }) {
       const data = await fetch('/api/league/live').then((response) => (response.ok ? response.json() : null)).catch(() => null)
       if (!data) return
       const snapshot = JSON.stringify(data.matches)
-      if (last.current !== null && last.current !== snapshot) router.refresh()
+      if (last.current !== null && last.current !== snapshot) refreshes.current = 3
       last.current = snapshot
+      if (refreshes.current > 0) {
+        refreshes.current -= 1
+        router.refresh()
+      }
     }
     void check()
     const timer = window.setInterval(check, 15_000)

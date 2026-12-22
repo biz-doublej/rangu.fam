@@ -14,7 +14,7 @@ export default async function LeagueMatchesPage() {
   const { teams, matches } = bundle
   const list = (stage: 'regular' | 'event') => {
     const items = matches.filter((match) => match.stage === stage)
-    return items.length ? <div className="lg-panel">{items.map((match) => <MatchCard key={match.id} teams={teams} match={match} />)}</div> : null
+    return items.length ? <div className="lg-panel">{items.map((match) => <MatchCard key={match.id} teams={teams} match={match} href={`/league/matches/${match.id}`} />)}</div> : null
   }
   const events = list('event')
   return (
@@ -23,7 +23,7 @@ export default async function LeagueMatchesPage() {
       <h1 className="lg-display lg-h1">경기</h1>
       <section>
         <div className="lg-head"><h2>플레이오프</h2></div>
-        <Bracket bundle={bundle} standings={standingsOf(bundle)} />
+        <Bracket bundle={bundle} standings={standingsOf(bundle)} linkTo={(match) => `/league/matches/${match.id}`} />
       </section>
       <section>
         <div className="lg-head"><h2>예선</h2></div>
