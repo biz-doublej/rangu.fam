@@ -43,7 +43,7 @@ export default async function LeagueTeamPage({ params }: Props) {
       </section>
       <section>
         <div className="lg-head"><h2>일정과 결과</h2></div>
-        {schedule.length ? <div className="lg-panel">{schedule.map((match) => <MatchCard key={match.id} teams={teams} match={match} />)}</div> : <p className="lg-empty">아직 등록된 경기가 없습니다.</p>}
+        {schedule.length ? <div className="lg-panel">{schedule.map((match) => <MatchCard key={match.id} teams={teams} match={match} href={`/league/matches/${match.id}`} />)}</div> : <p className="lg-empty">아직 등록된 경기가 없습니다.</p>}
       </section>
     </>
   )

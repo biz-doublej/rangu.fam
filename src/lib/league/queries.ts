@@ -111,9 +111,13 @@ export async function readCheers(seasonId: string, limit: number, db = getDb()):
 export const loadCheers = unstable_cache((seasonId: string, limit: number) => readCheers(seasonId, limit), ['league-cheers'], { revalidate: 15, tags: [LEAGUE_TAG] })
 
 export interface LiveSnapshot {
-  matches: Array<Pick<MatchView, 'id' | 'status' | 'scoreBlue' | 'scoreRed' | 'winnerTeamId'>>
+  matches: Array<Pick<MatchView, 'id' | 'status' | 'scoreBlue' | 'scoreRed' | 'winnerTeamId'> & {
+    /** 예측에 걸린 포인트 합계와 지금 열려 있는 예측 수 */
+    pool: number
+    openMarkets: number
+  }>
 }
-/** 폴링용. 곧 시작하거나 진행 중이거나 막 끝난 경기의 점수만 담는다. */
+/** 폴링용. 곧 시작하거나 진행 중이거나 막 끝난 경기와 예측이 열린 경기만 담는다. */
 export const loadLive = unstable_cache(
   async (): Promise<LiveSnapshot> => {
     const id = await readCurrentSeasonId().catch((error) => {
@@ -122,9 +126,12 @@ export const loadLive = unstable_cache(
     })
     if (!id) return { matches: [] }
     const rows = await getDb()
-      .select({ id: leagueMatches.id, status: leagueMatches.status, scoreBlue: leagueMatches.scoreBlue, scoreRed: leagueMatches.scoreRed, winnerTeamId: leagueMatches.winnerTeamId })
+      .select({ id: leagueMatches.id, status: leagueMatches.status, scoreBlue: leagueMatches.scoreBlue, scoreRed: leagueMatches.scoreRed, winnerTeamId: leagueMatches.winnerTeamId,
+        pool: sql<number>`(select coalesce(sum(p.stake), 0)::int from league_predictions p join league_prediction_markets m on m.id = p.market_id where m.match_id = league_matches.id)`,
+        openMarkets: sql<number>`(select count(*)::int from league_prediction_markets m where m.match_id = league_matches.id and m.status = 'open' and (m.locks_at is null or m.locks_at > now()))`,
+      })
       .from(leagueMatches)
-      .where(and(eq(leagueMatches.seasonId, id), sql`(${leagueMatches.status} = 'live' or ${leagueMatches.updatedAt} > now() - interval '10 minutes' or ${leagueMatches.scheduledAt} between now() - interval '6 hours' and now() + interval '10 minutes')`))
+      .where(and(eq(leagueMatches.seasonId, id), sql`(${leagueMatches.status} = 'live' or ${leagueMatches.updatedAt} > now() - interval '10 minutes' or ${leagueMatches.scheduledAt} between now() - interval '6 hours' and now() + interval '10 minutes' or exists (select 1 from league_prediction_markets m where m.match_id = league_matches.id and m.status = 'open'))`))
     return { matches: rows as LiveSnapshot['matches'] }
   },
   ['league-live'],

@@ -8,7 +8,8 @@
  */
 import { eq, sql } from 'drizzle-orm'
 import { getDb } from '../src/db/client'
-import { leagueMatches, leaguePlayers, leagueSeasons, leagueTeams } from '../src/db/schema/league'
+import { leaguePlayers, leagueSeasons, leagueTeams } from '../src/db/schema/league'
+import { createMatch } from '../src/lib/league/matches'
 import { DEFAULT_RULES, type PlayerRole } from '../src/lib/league/types'
 
 const SLUG = '2027-winter'
@@ -46,14 +47,12 @@ async function main() {
     await tx.insert(leaguePlayers).values(teams.flatMap((team) => ROLES.map((role, index) => ({
       seasonId: season.id, teamId: team.id, nickname: `${team.shortName}선수${index + 1}`, role, isCaptain: index === 2,
     }))))
-    await tx.insert(leagueMatches).values(PAIRS.map(([blue, red], index) => ({
-      seasonId: season.id, stage: 'regular', round: index + 1, blueTeamId: teams[blue].id, redTeamId: teams[red].id,
-      bestOf: DEFAULT_RULES.bestOf.regular, scheduledAt: day(Math.floor(index / 3) * 7 + (index % 3)),
-    })))
-    await tx.insert(leagueMatches).values([
-      { seasonId: season.id, stage: 'semi', round: 1, bestOf: DEFAULT_RULES.bestOf.semi, scheduledAt: day(14) },
-      { seasonId: season.id, stage: 'final', round: 1, bestOf: DEFAULT_RULES.bestOf.final, scheduledAt: day(21) },
-    ])
+    // createMatch 가 단계별 경기 방식을 정하고 승리 팀 예측도 함께 연다
+    for (const [index, [blue, red]] of PAIRS.entries()) {
+      await createMatch(tx, season.id, { stage: 'regular', round: index + 1, blueTeamId: teams[blue].id, redTeamId: teams[red].id, scheduledAt: day(Math.floor(index / 3) * 7 + (index % 3)) })
+    }
+    await createMatch(tx, season.id, { stage: 'semi', scheduledAt: day(14) })
+    await createMatch(tx, season.id, { stage: 'final', scheduledAt: day(21) })
   })
   console.warn(`시드 완료: ${SLUG}`)
 }

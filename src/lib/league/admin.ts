@@ -2,14 +2,16 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { getDb, type DB } from '@/db/client'
 import { leagueAdmins, leagueCheers, leagueClips, leagueMatches, leaguePlayers, leagueSeasons, leagueTeams } from '@/db/schema/league'
 import { wikiUsers } from '@/db/schema/wiki'
+import { readMarkets } from './details'
 import { LeagueError } from './http'
 import { readBundle, toSeasonView } from './queries'
-import { DEFAULT_RULES, withDefaultRules, type MatchStage } from './types'
+import { createMatch, deleteMatch, syncPlayoffs, updateMatch } from './matches'
+import type { Tx } from './predictions'
+import { DEFAULT_RULES } from './types'
 import { clipProvider, isUuid, type EditableResource } from './validate'
 
 const TABLES = { seasons: leagueSeasons, teams: leagueTeams, players: leaguePlayers, matches: leagueMatches, clips: leagueClips } as const
 type Values = Record<string, any>
-export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]
 
 export function assertUuid(value: string): string {
   if (!isUuid(value)) throw new LeagueError('잘못된 식별자입니다.')
@@ -40,12 +42,6 @@ async function assertSameSeason(db: DB | Tx, seasonId: string, values: Values) {
   }
 }
 
-function assertPairing(values: Values) {
-  if (values.blueTeamId && values.blueTeamId === values.redTeamId) throw new LeagueError('서로 다른 두 팀을 골라 주세요.')
-  const teamsRequired = values.stage === 'regular' || values.stage === 'event' || values.status === 'live'
-  if (teamsRequired && !(values.blueTeamId && values.redTeamId)) throw new LeagueError('두 팀을 모두 골라 주세요.')
-}
-
 const clipFields = (values: Values) => {
   if (!values.url) return values
   const provider = clipProvider(values.url)
@@ -60,13 +56,7 @@ export async function createResource(resource: EditableResource, seasonId: strin
   }
   if (!seasonId) throw new LeagueError('시즌을 골라 주세요.')
   await assertSameSeason(db, seasonId, values)
-  if (resource === 'matches') {
-    assertPairing(values)
-    const [season] = await db.select({ rules: leagueSeasons.rules }).from(leagueSeasons).where(eq(leagueSeasons.id, seasonId)).limit(1)
-    const { bestOf } = withDefaultRules(season?.rules)
-    const stage = values.stage as MatchStage
-    values = { bestOf: stage === 'event' ? 1 : bestOf[stage], ...values }
-  }
+  if (resource === 'matches') return db.transaction((tx) => createMatch(tx, seasonId, values))
   if (resource === 'clips') values = clipFields(values)
   const [row] = await db.insert(TABLES[resource] as typeof leagueTeams).values({ ...values, seasonId } as typeof leagueTeams.$inferInsert).returning()
   return row
@@ -79,24 +69,21 @@ export async function updateResource(resource: EditableResource, id: string, sea
     return row
   }
   if (resource === 'matches') return updateMatch(id, values, db)
+  if (resource === 'seasons') {
+    return db.transaction(async (tx) => {
+      const [season] = await tx.update(leagueSeasons).set({ ...values, updatedAt: new Date() }).where(eq(leagueSeasons.id, id)).returning()
+      // 동점 순서나 승점이 바뀌면 플레이오프 대진이 정해질 수 있다
+      if (values.rules) await syncPlayoffs(tx, id)
+      return season
+    })
+  }
   const table = TABLES[resource] as typeof leagueTeams
   const [row] = await db.update(table).set({ ...values, updatedAt: new Date() }).where(eq(table.id, id)).returning()
   return row
 }
 
-async function updateMatch(id: string, values: Values, db: DB) {
-  return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(leagueMatches).where(eq(leagueMatches.id, id)).for('update')
-    if (!current) throw new LeagueError('경기를 찾을 수 없습니다.', 404)
-    const locked = ['stage', 'blueTeamId', 'redTeamId', 'bestOf', 'status'].filter((key) => key in values && values[key] !== (current as Values)[key])
-    if (current.status === 'done' && locked.length) throw new LeagueError('끝난 경기의 팀·방식·상태는 바꿀 수 없습니다. 결과를 먼저 정정해 주세요.', 409)
-    assertPairing({ ...current, ...values })
-    const [row] = await tx.update(leagueMatches).set({ ...values, updatedAt: new Date() }).where(eq(leagueMatches.id, id)).returning()
-    return row
-  })
-}
-
 export async function deleteResource(resource: EditableResource, id: string, db = getDb()) {
+  if (resource === 'matches') return deleteMatch(id, db)
   await db.delete(TABLES[resource] as typeof leagueTeams).where(eq(TABLES[resource].id, id))
 }
 
@@ -116,7 +103,7 @@ export async function removeLeagueAdmin(seasonId: string, wikiUserId: string, db
 
 /** 관리자 화면용. 준비 중 시즌과 숨긴 응원까지 캐시 없이 읽는다. */
 export async function readOverview(seasonId: string, db = getDb()) {
-  const [bundle, cheers, admins, playerLinks, clips] = await Promise.all([
+  const [bundle, cheers, admins, playerLinks, clips, markets] = await Promise.all([
     readBundle(seasonId, db),
     db.select({ id: leagueCheers.id, teamId: leagueCheers.teamId, body: leagueCheers.body, isHidden: leagueCheers.isHidden, createdAt: leagueCheers.createdAt, username: wikiUsers.username })
       .from(leagueCheers).leftJoin(wikiUsers, eq(wikiUsers.id, leagueCheers.userId)).where(eq(leagueCheers.seasonId, seasonId)).orderBy(desc(leagueCheers.createdAt)).limit(200),
@@ -124,8 +111,9 @@ export async function readOverview(seasonId: string, db = getDb()) {
       .from(leagueAdmins).leftJoin(wikiUsers, eq(wikiUsers.id, leagueAdmins.wikiUserId)).where(eq(leagueAdmins.seasonId, seasonId)),
     db.select({ id: leaguePlayers.id, riotGameName: leaguePlayers.riotGameName, riotTagLine: leaguePlayers.riotTagLine }).from(leaguePlayers).where(eq(leaguePlayers.seasonId, seasonId)),
     db.select().from(leagueClips).where(eq(leagueClips.seasonId, seasonId)).orderBy(desc(leagueClips.createdAt)),
+    readMarkets(seasonId, db),
   ])
-  return { bundle, cheers, admins, playerLinks, clips }
+  return { bundle, cheers, admins, playerLinks, clips, markets }
 }
 
 export async function listSeasons(db = getDb()) {
