@@ -51,6 +51,7 @@ npm run build   # dist/server.js
 | `room:stream <자료>` | 그림 획처럼 자주 오가는 자료. 캐치마인드: `{ t: 'stroke', id, c, w, p: [x0, y0, …] }`, `{ t: 'clear' }` |
 | `room:action <동작>` | 게임별 동작. 오목: `place`·`resign` / 라이어: `describe`·`vote`·`guess` / 퀴즈: `answer`·`predict`·`usePass`·`acceptPenalty` / 캐치마인드: `guess` / 윷놀이: `throw`·`move` |
 | `room:chat { text }` | 한 줄 채팅 (100자) |
+| `room:visibility { listed }` | 방장이 로비의 열린 방 목록에 보일지 정한다 (기본: 보임) |
 | `room:leave` | 나가기 (진행 중이면 기권) |
 
 | 서버 → 클라이언트 | 내용 |
@@ -58,5 +59,9 @@ npm run build   # dist/server.js
 | `room:state <스냅샷 \| null>` | 방 상태가 바뀔 때마다 전체 상태 |
 | `room:stream <자료>` | 다른 참가자가 보낸 흐름 자료. 입장·재접속 직후에는 지금까지의 전체(`{ t: 'full', … }`) |
 | `session:replaced` | 같은 계정이 다른 탭에서 접속해 이 연결이 끊긴다 |
+
+`GET /rooms` — 로비의 열린 방 목록. 본 서버의 `/api/gamecenter/rooms` 가 부른다.
+`Authorization: Bearer <JWT>` (`RT_JWT_SECRET` 서명, audience `game-rt-rooms`, `userId` = 보는 사람).
+방장이 숨긴 방은 나오지 않고, 응답에 사용자 id 는 들어가지 않는다.
 
 끊기면 자리는 2분간 유지된다. 그 안에 다시 접속하면 방 코드를 보내지 않아도 같은 판으로 돌아온다.

@@ -213,6 +213,16 @@ function RoomView({
                 </span>
               ))}
             </div>
+            {/* listed 를 모르는 예전 실시간 서버와 붙어 있으면 보여 주지 않는다 */}
+            {typeof room.listed === 'boolean' &&
+              (isHost ? (
+                <label className="gc-roomcode__listed">
+                  <input type="checkbox" checked={room.listed} onChange={(event) => act('room:visibility', { listed: event.target.checked })} />
+                  로비의 열린 방 목록에 보이기
+                </label>
+              ) : (
+                <p className="gc-roomcode__listed">{room.listed ? '로비의 열린 방 목록에 보여요.' : '코드를 아는 사람만 들어올 수 있어요.'}</p>
+              ))}
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BUTTON} onClick={copyLink}>

@@ -454,7 +454,77 @@
   }
 }
 
-/* 열린 방 자리 (지금은 비어 있음) */
+/* 열린 방 목록 */
+.gc-rooms__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wiki-ink);
+}
+.gc-rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gc-room {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 10px 12px;
+  border: 2px solid var(--wiki-rule-strong);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--wiki-ink-muted);
+}
+.gc-room--open {
+  background: var(--gc-paper);
+  border-color: var(--gc-line);
+  box-shadow: 3px 3px 0 var(--gc-shadow);
+}
+.gc-room--open:hover,
+.gc-room--open:focus-visible {
+  outline: 3px solid var(--gc-yellow);
+}
+.gc-room__game {
+  flex: 0 0 12px;
+  height: 32px;
+  border: 2px solid var(--gc-line);
+  border-radius: 4px;
+}
+.gc-room__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gc-room__text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gc-room__text strong {
+  color: var(--wiki-ink);
+}
+.gc-room__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.gc-room__status {
+  flex: none;
+  font-weight: 700;
+}
+.gc-room--open .gc-room__status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gc-yellow);
+  color: var(--gc-ink);
+}
+
+/* 열린 방이 없을 때 */
 .gc-tables {
   padding: 14px 16px;
   border: 2px dashed var(--wiki-rule-strong);
@@ -605,6 +675,14 @@
   font-family: ui-monospace, monospace;
   font-size: 28px;
   font-weight: 700;
+}
+.gc-roomcode__listed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: #CFC8E6;
 }
 .gc-seats {
   display: grid;
