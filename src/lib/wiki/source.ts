@@ -17,19 +17,34 @@ const MASK = /\u0000(\d+)\u0000/g
 const ESCAPE = /\\([\\[\]{}'~\-_^,*#=|<>:!`])/g
 
 export function prepareSource(raw: string): string {
+  return prepareSourceLines(raw).text
+}
+
+/** prepareSource 와 같고, 남은 줄마다 원문 줄 번호(1부터)를 함께 준다 — 주석 줄이 빠지면 번호가 밀리므로 */
+export function prepareSourceLines(raw: string): { text: string; lineNumbers: number[] } {
   const code: string[] = []
   const masked = (raw || '').replace(CODE, (match) => {
     code.push(match)
     return `\u0000${code.length - 1}\u0000`
   })
 
+  const lineNumbers: number[] = []
+  let lineNumber = 1
   const text = masked
     .split('\n')
-    .filter((line) => !line.startsWith('//'))
+    .filter((line) => {
+      // 가려 둔 코드 블록 하나가 원문 여러 줄일 수 있다
+      let span = 1
+      for (const mark of line.matchAll(MASK)) span += (code[Number(mark[1])] ?? '').split('\n').length - 1
+      const kept = !line.startsWith('//')
+      if (kept) for (let k = 0; k < span; k++) lineNumbers.push(lineNumber + k)
+      lineNumber += span
+      return kept
+    })
     .join('\n')
     .replace(ESCAPE, (_, symbol: string) => (symbol === '\\' ? '\\' : ESCAPE_JOINER + symbol + ESCAPE_JOINER))
 
-  return text.replace(MASK, (_, index) => code[Number(index)] ?? '')
+  return { text: text.replace(MASK, (_, index) => code[Number(index)] ?? ''), lineNumbers }
 }
 
 /** 다듬은 글에서 보이지 않는 글자를 뺀다 (글자 수 세기 등) */

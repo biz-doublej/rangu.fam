@@ -25,7 +25,8 @@ interface Span {
 
 export type Block = Span &
   (
-    | { type: 'banner'; spec: BannerSpec }
+    /** bodyLines: spec.body 의 줄마다 원래 줄 번호 (0부터) */
+    | { type: 'banner'; spec: BannerSpec; bodyLines: number[] }
     | { type: 'person-infobox' | 'group-infobox'; paramsText: string; colorAttribs?: string }
     | { type: 'category-line'; categories: string[] }
     | { type: 'role'; role: string }
@@ -67,6 +68,7 @@ const IMAGE_LINE = /^\[이미지:([^\]]+)\]$/
 const FILE_LINE = /^\[\[파일:([^\]|]+)(?:\|([^\]]+))?\]\]$/
 const INFOBOX_LINE = /^\[\[인포박스:(.+)\]\]$/
 const TABS_LINE = /^\[\[탭바:(.+)\]\]$/
+/** 각주처럼 시작하는 줄 — 앞 문단에 붙이지 않고 새 문단으로 시작한다 (숨길지는 isFootnoteDefinitionLine 이 정한다) */
 const LOOSE_FOOTNOTE_DEF = /^\[\*(\d+|[a-zA-Z가-힣\d]+)\]\s*(.+)$/
 
 export const isMarkdownTableLine = (value: string) => /^\|.*\|\s*$/.test(value)
@@ -136,8 +138,8 @@ export function parseBlocks(text: string): Block[] {
 
     // 배너상자 {{배너상자 … }}
     if (isBannerBoxStart(trimmed)) {
-      const { spec, end } = readBannerBox(lines, i)
-      blocks.push({ type: 'banner', start: i, end, spec })
+      const { spec, end, bodyLines } = readBannerBox(lines, i)
+      blocks.push({ type: 'banner', start: i, end, spec, bodyLines })
       i = end
       continue
     }
@@ -408,9 +410,9 @@ export function parseBlocks(text: string): Block[] {
       continue
     }
 
-    // 따로 적은 각주 내용 줄 (본문에는 그리지 않는다)
-    const looseDefinition = trimmed.match(LOOSE_FOOTNOTE_DEF)
-    if (isFootnoteDefinitionLine(trimmed) || (looseDefinition && looseDefinition[2].trim().length > 5)) {
+    // 따로 적은 각주 내용 줄 (본문에는 그리지 않는다) — 각주 목록에 등록되는 줄만.
+    // `[*1]붙여 쓴 글` `[*가] 글` 은 각주로 등록되지 않으므로 숨기면 내용이 어디에도 안 나온다
+    if (isFootnoteDefinitionLine(trimmed)) {
       blocks.push({ type: 'footnote-def', start: i, end: i, text: trimmed })
       continue
     }

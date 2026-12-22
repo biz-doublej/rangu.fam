@@ -29,9 +29,11 @@ export function isBannerBoxStart(line: string): boolean {
  * 여는 줄 다음부터 읽어 상자 내용과 닫는 줄 위치를 돌려준다.
  * 본문 안에 다른 `{{...}}` 블록이 있어도 짝을 맞춰 건너뛴다.
  */
-export function readBannerBox(lines: string[], start: number): { spec: BannerBoxSpec; end: number } {
+export function readBannerBox(lines: string[], start: number): { spec: BannerBoxSpec; end: number; bodyLines: number[] } {
   const params: Record<string, string> = {}
   const bodyLines: string[] = []
+  // 본문 줄이 원래 몇 번째 줄인지 (본문 사이에 |아래=… 가 끼면 이어지지 않는다)
+  const bodyLineIndexes: number[] = []
   let inBody = false
   let depth = 0
   let lastKey = ''
@@ -55,6 +57,7 @@ export function readBannerBox(lines: string[], start: number): { spec: BannerBox
       if (/^\{\{(?!\{)/.test(trimmed) && !trimmed.includes('}}')) depth++
       else if (trimmed === '}}') depth--
       bodyLines.push(raw)
+      bodyLineIndexes.push(i)
       continue
     }
 
@@ -62,6 +65,7 @@ export function readBannerBox(lines: string[], start: number): { spec: BannerBox
     if (trimmed.startsWith('||')) {
       inBody = true
       bodyLines.push(raw)
+      bodyLineIndexes.push(i)
       continue
     }
 
@@ -70,7 +74,10 @@ export function readBannerBox(lines: string[], start: number): { spec: BannerBox
       const key = pair[1]
       if (key === '본문' || key === '내용') {
         inBody = true
-        if (pair[2].trim()) bodyLines.push(pair[2])
+        if (pair[2].trim()) {
+          bodyLines.push(pair[2])
+          bodyLineIndexes.push(i)
+        }
         continue
       }
       params[key] = pair[2].trim()
@@ -81,7 +88,7 @@ export function readBannerBox(lines: string[], start: number): { spec: BannerBox
     }
   }
 
-  return { spec: { params, body: bodyLines.join('\n') }, end: i }
+  return { spec: { params, body: bodyLines.join('\n') }, end: i, bodyLines: bodyLineIndexes }
 }
 
 const SAFE_COLOR = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)$/
