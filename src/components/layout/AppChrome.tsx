@@ -15,6 +15,7 @@ export function AppChrome({ children, hostname }: { children: React.ReactNode; h
   const isRangu = section === 'rangu'
   const isArchive = section === 'archive'
   const isAdmin = section === 'admin'
+  const isLeague = section === 'league' // 대회는 자체 바닥글을 쓴다
 
   useEffect(() => {
     const html = document.documentElement
@@ -38,7 +39,7 @@ export function AppChrome({ children, hostname }: { children: React.ReactNode; h
       {children}
       {/* 랜덤 선물상자 — 랑구팸 메인 페이지에서만 (위키/멤버/대학/관리자 제외) */}
       {isRangu && !RANGU_ARCHIVE_MODE && <GiftBoxLayer />}
-      {!isAdmin && <Footer />}
+      {!isAdmin && !isLeague && <Footer />}
       {(
         <Toaster
           position="top-center"

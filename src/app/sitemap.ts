@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { ne } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { wikiPages } from '@/db/schema/wiki'
+import { loadLeague } from '@/lib/league/queries'
 
 // 빌드 환경에는 DATABASE_URL 이 없어 정적 생성 시 DB 조회가 실패.
 // force-dynamic 으로 첫 요청 시 런타임 DB 조회 → Next.js가 결과를 캐싱.
@@ -54,6 +55,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: p.changeFrequency,
       priority: p.priority,
     })
+  }
+
+  // 대회 페이지 — 두 도메인이 같은 화면이라 irang.wiki 를 대표 주소로 쓴다
+  const leagueUrls = ['/league', '/league/matches', '/league/clips']
+  try {
+    const league = await loadLeague()
+    for (const team of league?.teams ?? []) leagueUrls.push(`/league/teams/${encodeURIComponent(team.slug)}`)
+  } catch (e) {
+    console.warn('sitemap: 대회 팀 조회 실패:', e)
+  }
+  for (const path of leagueUrls) {
+    entries.push({ url: `${WIKI}${path}`, lastModified: now, changeFrequency: 'daily', priority: 0.6 })
   }
 
   // 위키 동적 페이지 (DB 조회)

@@ -4,10 +4,11 @@
  */
 import { parseCellDirectives } from '@/lib/tableColors'
 import { prepareFootnotes } from '@/lib/wiki/footnotes'
-import { prepareSource, stripEscapeJoiners } from '@/lib/wiki/source'
-import { nestedBody, parseBlocks, type Block } from '@/lib/wiki/parser/blocks'
-import { blockText, documentLinks, parseDocument, walkBlocks } from '@/lib/wiki/parser/document'
-import { inlineText, parseInline } from '@/lib/wiki/parser/inline'
+import { resolveWikiLink } from '@/lib/wiki/links'
+import { prepareSource, prepareSourceLines, stripEscapeJoiners } from '@/lib/wiki/source'
+import { isMarkdownSeparatorRow, nestedBody, parseBlocks, parseMarkdownTableRow, type Block } from '@/lib/wiki/parser/blocks'
+import { blockSources, blockText, documentLinks, parseDocument, walkBlocks } from '@/lib/wiki/parser/document'
+import { inlineText, parseInline, type Inline } from '@/lib/wiki/parser/inline'
 
 /** HTML 태그와 표 칸 지시자만 지운다 — `3 < 5 이고 7 > 2`, `<=>` 같은 본문은 남긴다 */
 const TAGS = /<\/?[a-zA-Z][^<>\n]{0,120}>|<(?:[-|^v]*\d+|[:()]|#[^<>\s]{1,30})>/g
@@ -17,6 +18,21 @@ const NOT_PROSE: Block['type'][] = [
   'person-infobox', 'group-infobox', 'inline-infobox', 'tabs', 'category-line', 'card-grid',
   'code', 'image', 'file', 'toc', 'footnotes', 'clearfix', 'role', 'rule',
 ]
+
+/** 글자는 없어도 화면에 무언가 보이는 블록 — 이것만 있는 섹션은 빈 섹션이 아니다 */
+const MEDIA: Block['type'][] = [
+  'banner', 'person-infobox', 'group-infobox', 'inline-infobox', 'tabs', 'card-grid', 'code', 'image', 'file', 'toc', 'footnotes',
+]
+
+/** 문장 속 그림·아이콘·동영상·틀 부르기 */
+const hasInlineMedia = (nodes: Inline[]): boolean =>
+  nodes.some(
+    (node) =>
+      node.type === 'image' || node.type === 'macro' || node.type === 'icon' || ('children' in node && hasInlineMedia(node.children))
+  )
+
+const showsMedia = (block: Block): boolean =>
+  MEDIA.includes(block.type) || blockSources(block).text.some((source) => hasInlineMedia(parseInline(source)))
 
 /**
  * 위키 문법을 걷어내고 읽히는 글자만 남긴다 (단어·글자 수, 키워드 밀도용).
@@ -81,17 +97,21 @@ export function formatDuration(totalSeconds: number): string {
  * 문서 안 문단 제목과 그 아래 본문을 순서대로 나눈다 — 렌더러가 제목으로 그리는 것만 (접기·상자 안 포함, 목차와 같은 순서).
  * 각주 내용 줄(`[*1] 내용`)은 본문이 아니라 각주 목록에 나오므로 뺀다.
  * hasChildren — 바로 다음 제목이 더 깊은 단계라서 하위 문단을 품은 제목인지.
+ * hasMedia — 글자 수로는 안 잡히는 그림·코드·정보상자·동영상·틀이 있는지.
  */
-export function splitSections(raw: string): Array<{ title: string; level: number; body: string; hasChildren: boolean }> {
-  const sections: Array<{ title: string; level: number; body: string[] }> = []
+export function splitSections(
+  raw: string
+): Array<{ title: string; level: number; body: string; hasChildren: boolean; hasMedia: boolean }> {
+  const sections: Array<{ title: string; level: number; body: string[]; hasMedia: boolean }> = []
   const collect = (text: string) => {
     const lines = text.split('\n')
     for (const block of parseBlocks(text)) {
       if (block.type === 'heading') {
-        sections.push({ title: block.title, level: block.level, body: [] })
+        sections.push({ title: block.title, level: block.level, body: [], hasMedia: false })
         continue
       }
       if (block.type === 'footnote-def') continue
+      if (sections.length && showsMedia(block)) sections[sections.length - 1].hasMedia = true
       const body = nestedBody(block)
       if (body !== null) {
         if (block.type === 'details' && sections.length) sections[sections.length - 1].body.push(block.summary)
@@ -107,6 +127,7 @@ export function splitSections(raw: string): Array<{ title: string; level: number
     level: section.level,
     body: section.body.join('\n'),
     hasChildren: (sections[index + 1]?.level ?? 0) > section.level,
+    hasMedia: section.hasMedia,
   }))
 }
 
@@ -132,7 +153,10 @@ export function collectFootnotes(raw: string): {
   }
 }
 
-/** 링크를 종류별로 센다 (분류·파일은 문서 링크와 따로, 같은 대상은 한 번만). 코드 안은 세지 않는다. */
+/**
+ * 링크를 종류별로 센다 (분류·파일은 문서 링크와 따로, 같은 대상은 한 번만).
+ * 코드 안, 이 문서 안 문단으로 가는 `[[#문단]]`, 분류에 넣지 않는 `[[:분류:X]]` 는 세지 않는다.
+ */
 export function auditLinks(raw: string): {
   internal: number
   uniqueInternal: number
@@ -157,7 +181,13 @@ export function auditLinks(raw: string): {
     const target = link.target
     // [[목차]], [[인포박스: …]] 같은 위키 기능은 링크가 아니다
     if (/^(목차|각주$|인포박스:|카드그리드:|탭바:)/.test(target)) continue
-    if (/^:?(분류|category):/i.test(target)) categories++
+    const to = resolveWikiLink(target)
+    if (to.kind === 'external') {
+      urls.push(to.url)
+      continue
+    }
+    if (to.kind === 'section' || /^:(분류|category):/i.test(target)) continue
+    if (to.kind === 'category') categories++
     else if (/^:?(파일|file):/i.test(target)) files++
     else targets.push(target.split('#')[0].trim())
   }
@@ -175,11 +205,16 @@ export function auditLinks(raw: string): {
  * 문장을 나눈다 — 문장 부호(따옴표·괄호가 뒤따라도) 뒤, 그리고 줄이 바뀌는 곳.
  * 목록·표·제목처럼 마침표 없이 끝나는 줄은 줄바꿈으로 나뉘므로
  * sanitizeWikiText(raw, { keepLines: true }) 결과를 넣는다.
+ * `2026. 11. 24. 서울에서` 같은 날짜 안에서는 나누지 않는다.
  * (예전처럼 "다/요/음" 으로 끝나는 어절마다 자르면 "바다 위에…" 의 "바다" 에서 잘렸다)
  */
+// 연·월 뒤(숫자가 이어질 때)와 연월일 뒤의 마침표는 문장 끝이 아니다
+const SENTENCE_BREAK =
+  /(?<=[.!?。…]["'”’)\]]?)(?<!\d{4}\.(?:[ \t]?\d{1,2}\.)?(?=[ \t]+\d))(?<!\d{4}\.[ \t]?\d{1,2}\.[ \t]?\d{1,2}\.)[ \t]+|\n+/
+
 export function splitSentences(text: string): string[] {
   return (text || '')
-    .split(/(?<=[.!?。…]["'”’)\]]?)[ \t]+|\n+/)
+    .split(SENTENCE_BREAK)
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence.length > 5)
 }
@@ -198,19 +233,20 @@ export interface TableAudit {
 }
 
 /**
- * `||` 표마다 줄별 칸 수와 빈 칸을 센다.
+ * 표(`||` 표와 markdown 표)마다 줄별 칸 수와 빈 칸을 센다. 접기·상자·배너상자 안의 표도 센다.
+ * 렌더러처럼 먼저 다듬으므로 표 중간의 `// 메모` 줄은 표를 끊지 않는다. 줄 번호는 원문 기준.
  * 가로 합치기 `<-2>` 는 2칸, 세로 합치기 `<|2>` `<^|2>` `<v|2>` 는 아래 줄에도 그 칸이 있는 것으로 센다.
  */
 export function auditTables(raw: string): TableAudit[] {
   const tables: TableAudit[] = []
-  const measure = (rows: string[], startLine: number) => {
+  const measure = (rows: string[][], startLine: number) => {
     const table: TableAudit = { startLine, rows: 0, widths: [], emptyCells: 0, uneven: false }
     let spans: Array<{ rows: number; width: number }> = []
     for (const row of rows) {
       const carried = spans.reduce((sum, span) => sum + span.width, 0)
       spans = spans.map((span) => ({ ...span, rows: span.rows - 1 })).filter((span) => span.rows > 0)
       let width = carried
-      for (const cell of row.slice(2, -2).split('||')) {
+      for (const cell of row) {
         // 렌더러와 같은 지시자 읽기 — `<-2>` `<|2>` 와 한글 `<가로:2>` `<세로:2>` 모두
         const directives = parseCellDirectives(cell.trim())
         const colspan = directives.colSpan || 1
@@ -225,33 +261,59 @@ export function auditTables(raw: string): TableAudit[] {
     table.uneven = new Set(table.widths).size > 1
     tables.push(table)
   }
-  const visit = (text: string, offset: number) => {
+  const visit = (text: string, lineNumbers: number[]) => {
     for (const block of parseBlocks(text)) {
-      if (block.type === 'table') measure(block.rows, offset + block.start + 1)
-      else if (block.type === 'details' || block.type === 'styled-box') visit(block.body, offset + block.start + 1)
+      const startLine = lineNumbers[block.start]
+      if (block.type === 'table') {
+        measure(block.rows.map((row) => row.slice(2, -2).split('||')), startLine)
+      } else if (block.type === 'markdown-table') {
+        const rows = block.lines.map(parseMarkdownTableRow)
+        measure(rows.filter((cells, index) => index !== 1 || !isMarkdownSeparatorRow(cells)), startLine)
+      } else if (block.type === 'banner') {
+        visit(block.spec.body, block.bodyLines.map((line) => lineNumbers[line]))
+      } else if (block.type === 'details' || block.type === 'styled-box') {
+        visit(block.body, lineNumbers.slice(block.start + 1))
+      }
     }
   }
-  visit(raw || '', 0)
+  const source = prepareSourceLines(raw)
+  visit(source.text, source.lineNumbers)
   return tables
 }
 
 /* ── 자주 쓴 낱말 ────────────────────────────────────── */
 
-// 낱말 끝의 조사 — 떼고 두 글자 이상 남는 말만 센다 ("고양이" → "고양" 처럼 틀리는 일은 드물어 받아들인다)
-const JOSA = /(에서는|에서|에게|으로|로서|로써|부터|까지|처럼|보다|이다|였다|한다|은|는|이|가|을|를|에|의|와|과|로|도|만)$/
+// 낱말 끝의 조사 — 떼고 한 글자만 남으면 조사가 아니라 낱말의 일부로 본다 ("회의", "제도", "국가")
+const JOSA = /(에서는|에서도|에게는|에게도|으로는|으로도|까지는|까지도|부터는|보다는|에는|에도|에만|에서|에게|으로|로서|로써|부터|까지|처럼|보다|이다|였다|한다|은|는|이|가|을|를|에|의|와|과|로|도|만)$/
 const STOPWORDS = new Set([
   '그리고', '하지만', '그러나', '그래서', '또한', '있다', '없다', '했다', '한다', '하는', '하고', '있는', '없는',
   '이다', '것이다', '것은', '것이', '것을', '위해', '대한', '때문', '때문에', '통해', '같은', '정도', '모든', '가장', '매우',
   '이후', '당시', '현재', '되었다', '된다', '되는', '등의', '그의', '그는', '이를', '이런', '그런',
 ])
 
+// 한 글자 대명사·의존명사 — 조사를 떼고 이것만 남으면 세지 않는다 ("나는", "것도")
+const SHORT_STOPWORDS = new Set([...'나너내네제저그이것수때등'])
+// 위에 걸리지만 온전한 낱말인 것
+const WHOLE_WORDS = new Set(['제도', '수도', '내과', '이과', '이의'])
+
 export function topTerms(plain: string, limit = 10): Array<{ term: string; count: number }> {
-  const freq = new Map<string, number>()
+  const words: Array<{ bare: string; stem: string }> = []
   for (const word of (plain || '').split(/\s+/)) {
     const bare = word.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
     if (!bare || /^\d+$/.test(bare) || STOPWORDS.has(bare)) continue
-    const term = bare.replace(JOSA, '')
-    if (term.length < 2 || STOPWORDS.has(term)) continue
+    let stem = bare.replace(JOSA, '')
+    if (stem.length < 2) {
+      if (stem !== bare && SHORT_STOPWORDS.has(stem) && !WHOLE_WORDS.has(bare)) continue
+      stem = bare
+    }
+    if (stem.length < 2 || STOPWORDS.has(stem)) continue
+    words.push({ bare, stem })
+  }
+  // "고양이는" 이 있으면 "고양이" 는 온전한 낱말이다 — "고양" 으로 자르지 않고 그쪽에 합친다
+  const stems = new Set(words.map(({ stem }) => stem))
+  const freq = new Map<string, number>()
+  for (const { bare, stem } of words) {
+    const term = stems.has(bare) ? bare : stem
     freq.set(term, (freq.get(term) || 0) + 1)
   }
   return [...freq]
@@ -260,9 +322,24 @@ export function topTerms(plain: string, limit = 10): Array<{ term: string; count
     .map(([term, count]) => ({ term, count }))
 }
 
+/* ── 시점 표현 ───────────────────────────────────────── */
+
+// 뒤에 조사만 붙은 것까지 — "현재진행형", "현재가치" 같은 합성어는 아니다.
+// "2026년 11월 현재" 처럼 날짜를 밝힌 것은 시간이 지나도 맞으므로 뺀다.
+const TIME_WORDS =
+  /(?<![\p{L}\p{N}])(?<!\d년(?: ?\d{1,2}월)?(?: ?\d{1,2}일)? )(현재|최근|요즘|올해|작년|내년|지난달|이번 달|다음 달|조만간)(?=(?:까지는|까지도|까지|부터는|부터|에는|에도|에만|에서|으로|로는|로서|로|은|는|이|가|의|에|도|만|과|와)?(?![\p{L}\p{N}]))/gu
+
+/** 시간이 지나면 틀려지는 표현을 나온 순서대로 (조사는 뗀 채) */
+export function staleTimeWords(plain: string): string[] {
+  return (plain || '').match(TIME_WORDS) || []
+}
+
 /* ── 반복 표현 ───────────────────────────────────────── */
 
-/** 같은 n어절 묶음이 minCount 번 이상 나온 것 — 겹치는 묶음(한 칸씩 밀린 것)은 하나만 남긴다 */
+/**
+ * 같은 n어절 묶음이 minCount 번 이상 나온 것 — 겹치는 묶음(한 칸씩 밀린 것)은 하나만 남긴다.
+ * 나온 자리마다 뒤가 계속 같으면 그 끝까지 한 구절로 늘린다 (긴 문단 하나가 여러 구절로 쪼개지지 않게).
+ */
 function repeatedGrams(words: string[], size: number, minCount: number): Array<{ phrase: string; count: number }> {
   const positions = new Map<string, number[]>()
   for (let i = 0; i + size <= words.length; i++) {
@@ -280,8 +357,14 @@ function repeatedGrams(words: string[], size: number, minCount: number): Array<{
   const picked: Array<{ phrase: string; count: number }> = []
   for (const [phrase, at] of ranked) {
     if (at.every((position) => covered.has(position))) continue
-    for (const position of at) for (let k = 0; k < size; k++) covered.add(position + k)
-    picked.push({ phrase, count: at.length })
+    // 앞의 것이 바로 다음 것과 겹치는 데서 멈춘다
+    const gap = at.reduce((min, position, index) => (index ? Math.min(min, position - at[index - 1]) : min), Infinity)
+    let length = size
+    while (length < gap && at.every((position) => position + length < words.length && words[position + length] === words[at[0] + length])) {
+      length++
+    }
+    for (const position of at) for (let k = 0; k < length; k++) covered.add(position + k)
+    picked.push({ phrase: length > size ? words.slice(at[0], at[0] + length).join(' ') : phrase, count: at.length })
   }
   return picked
 }
@@ -290,8 +373,8 @@ function repeatedGrams(words: string[], size: number, minCount: number): Array<{
 export const REPEAT_WORD_LIMIT = 50_000
 
 /**
- * phrases — 세 번 이상 쓴 3어절 표현 (군더더기)
- * passages — 두 번 이상 똑같이 나온 8어절 구절 (복사해 붙인 문단)
+ * phrases — 세 번 이상 쓴 3어절 이상 표현 (군더더기)
+ * passages — 두 번 이상 똑같이 나온 8어절 이상 구절 (복사해 붙인 문단)
  */
 export function repeatedPhrases(plain: string): {
   phrases: Array<{ phrase: string; count: number }>

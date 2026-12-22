@@ -28,7 +28,8 @@ import {
   Info,
   Users,
   CreditCard,
-  ExternalLink
+  ExternalLink,
+  Swords
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -102,14 +103,19 @@ const GAME_LINKS = [
  * 그 항목이 active 상태로 강조됩니다. "이랑위키" 항목에는 미러 드롭다운
  * (rangu-fam.com/wiki + irang.wiki)이 함께 따라옵니다. */
 type SiteMenuItem = {
-  key: 'home' | 'about' | 'members' | 'wiki' | 'cards' | 'login' | 'terms'
+  key: 'home' | 'about' | 'members' | 'wiki' | 'league' | 'cards' | 'login' | 'terms'
   label: string
   /** 한 줄 소제목 — 마우스 hover 시 표시 + tooltip / aria-label */
   subtitle: string
   href: string
   icon: React.ElementType
   external?: boolean
+  /** 같은 화면을 여는 주소들. 있으면 항목이 드롭다운이 된다. */
   mirrors?: Array<{ label: string; href: string }>
+  /** 드롭다운 첫 버튼(지금 호스트를 유지해 이동)의 문구 */
+  mirrorOpenLabel?: string
+  /** 드롭다운 아래 안내 문구 */
+  mirrorNote?: string
   /** 이 항목을 active로 만드는 pathname 매칭. */
   matchPaths?: RegExp[]
 }
@@ -152,7 +158,23 @@ const SITE_MENU_ITEMS: SiteMenuItem[] = [
     mirrors: [
       { label: 'rangu-fam.com/wiki', href: 'https://rangu-fam.com/wiki' },
       { label: 'irang.wiki',          href: 'https://irang.wiki/' }
-    ]
+    ],
+    mirrorOpenLabel: '위키 메타 문서로 이동',
+    mirrorNote: '두 도메인은 동일한 이랑위키를 가리킵니다.'
+  },
+  {
+    key: 'league',
+    label: '대회',
+    subtitle: 'LoL 3파전 매치센터',
+    href: '/league',
+    icon: Swords,
+    matchPaths: [/^\/league/],
+    mirrors: [
+      { label: 'rangu-fam.com/league', href: 'https://rangu-fam.com/league' },
+      { label: 'irang.wiki/league',    href: 'https://irang.wiki/league' }
+    ],
+    mirrorOpenLabel: '대회 페이지로 이동',
+    mirrorNote: '두 주소는 같은 대회 페이지입니다.'
   },
   {
     key: 'cards',
@@ -890,7 +912,7 @@ export function WikiAppearanceControls() {
  * 위키 토프바 바로 아래 두 번째 줄에 노출. 라벨 6개(홈/소개/멤버/이랑위키/카드/로그인)
  * 는 랑구팸 본 사이트와 동일하지만, 각 링크는 위키 내부 경로를 가리킵니다.
  * - 현재 pathname을 기준으로 active 항목 자동 강조
- * - "이랑위키" 항목은 미러 드롭다운(rangu-fam.com/wiki + irang.wiki) 보유
+ * - mirrors 가 있는 항목(이랑위키·대회)은 미러 드롭다운으로 표시
  * - 모바일에서는 가로 스크롤되는 슬림 바
  * ────────────────────────────────────────────────────────────*/
 function SiteSelectMenu({
@@ -902,7 +924,14 @@ function SiteSelectMenu({
 }) {
   const router = useRouter()
   const pathname = usePathname() || ''
-  const [mirrorsOpen, setMirrorsOpen] = useState(false)
+  const [openMirrors, setOpenMirrors] = useState<SiteMenuItem['key'] | null>(null)
+  // 메뉴 줄이 가로 스크롤 영역이라 absolute 로 띄우면 아래가 잘린다. 단추 위치를 재서 fixed 로 띄운다.
+  const [mirrorPosition, setMirrorPosition] = useState({ top: 0, left: 0 })
+  const toggleMirrors = (key: SiteMenuItem['key'], button: HTMLElement) => {
+    const rect = button.getBoundingClientRect()
+    setMirrorPosition({ top: rect.bottom + 2, left: Math.max(8, Math.min(rect.left, window.innerWidth - 236)) })
+    setOpenMirrors(open => (open === key ? null : key))
+  }
 
   const matchActive = useCallback(
     (item: SiteMenuItem) =>
@@ -927,13 +956,14 @@ function SiteSelectMenu({
         {SITE_MENU_ITEMS.map(item => {
           const isCurrent = item.key === activeKey
           const Icon = item.icon
-          if (item.key === 'wiki') {
+          if (item.mirrors?.length) {
+            const mirrorsOpen = openMirrors === item.key
             return (
               <div key={item.key} className="relative">
                 <button
                   type="button"
-                  onClick={() => setMirrorsOpen(v => !v)}
-                  onBlur={() => setTimeout(() => setMirrorsOpen(false), 180)}
+                  onClick={(e) => toggleMirrors(item.key, e.currentTarget)}
+                  onBlur={() => setTimeout(() => setOpenMirrors(open => (open === item.key ? null : open)), 180)}
                   aria-current={isCurrent ? 'page' : undefined}
                   aria-haspopup="menu"
                   aria-expanded={mirrorsOpen}
@@ -945,15 +975,15 @@ function SiteSelectMenu({
                   <span className="wiki-sitemenu__sub">{item.subtitle}</span>
                   <span className="wiki-sitemenu__caret" aria-hidden>▾</span>
                 </button>
-                {mirrorsOpen && item.mirrors && (
-                  <div role="menu" className="wiki-sitemenu__dropdown">
+                {mirrorsOpen && (
+                  <div role="menu" className="wiki-sitemenu__dropdown" style={{ position: 'fixed', ...mirrorPosition }}>
                     <button
                       type="button"
                       onMouseDown={(e) => { e.preventDefault(); router.push(item.href) }}
                       className="wiki-sitemenu__mirror"
                     >
-                      <BookOpen className="w-3 h-3 text-[color:var(--wiki-cyan)]" />
-                      <span>위키 메타 문서로 이동</span>
+                      <Icon className="w-3 h-3 text-[color:var(--wiki-cyan)]" />
+                      <span>{item.mirrorOpenLabel ?? `${item.label}(으)로 이동`}</span>
                     </button>
                     {item.mirrors.map(m => (
                       <a
@@ -968,9 +998,7 @@ function SiteSelectMenu({
                         <span>{m.label}</span>
                       </a>
                     ))}
-                    <p className="wiki-sitemenu__mirror-note">
-                      두 도메인은 동일한 이랑위키를 가리킵니다.
-                    </p>
+                    {item.mirrorNote && <p className="wiki-sitemenu__mirror-note">{item.mirrorNote}</p>}
                   </div>
                 )}
               </div>

@@ -62,7 +62,14 @@ const MAIN_DOMAIN_PREFIXES = [
   '/terms',
 ]
 
-const WIKI_HOST_OWN_PAGES = ['/settings', '/admin']
+/**
+ * 위키 호스트에서도 /wiki 로 rewrite 하지 않고 그대로 여는 경로.
+ * 로그인 쿠키가 호스트별이라 설정·운영·대회 화면은 접속한 호스트에서 바로 연다.
+ */
+const HOST_SHARED_PAGES = ['/settings', '/admin', '/league']
+
+/** 멤버 서브도메인에는 없는 화면. 메인 도메인으로 보낸다. */
+const LEAGUE_PREFIXES = ['/league']
 
 function isMainDomainPath(pathname: string): boolean {
   return MAIN_DOMAIN_PREFIXES.some(
@@ -92,8 +99,8 @@ export function middleware(request: NextRequest) {
 
   // irang.wiki → /wiki/* (host 라우팅)
   if (WIKI_HOSTS.has(host)) {
-    // 내 계정 설정과 운영 대시보드는 호스트별 로그인 쿠키를 그대로 쓰도록 위키 호스트에서도 연다.
-    if (matchesPrefix(pathname, WIKI_HOST_OWN_PAGES)) {
+    // 내 계정 설정·운영 대시보드·대회 페이지는 호스트별 로그인 쿠키를 그대로 쓰도록 위키 호스트에서도 연다.
+    if (matchesPrefix(pathname, HOST_SHARED_PAGES)) {
       return NextResponse.next()
     }
     // 메인 도메인 전용 페이지(/settings, /login 등) 잘못 진입 → rangu-fam.com 으로 redirect
@@ -114,7 +121,7 @@ export function middleware(request: NextRequest) {
   const memberPath = MEMBER_HOSTS[host]
   if (memberPath) {
     // 메인 도메인 전용 페이지 잘못 진입 → rangu-fam.com 으로 redirect
-    if (isMainDomainPath(pathname)) {
+    if (isMainDomainPath(pathname) || matchesPrefix(pathname, LEAGUE_PREFIXES)) {
       const redirectUrl = new URL(`https://rangu-fam.com${pathname}${search}`)
       return NextResponse.redirect(redirectUrl, 308)
     }
