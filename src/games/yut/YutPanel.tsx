@@ -7,7 +7,7 @@ import { BIG_STATIONS, DONE, STATION_XY, WAITING } from './board'
 import { YUT_NAMES, YUT_PIECES, type YutView } from './rules'
 
 const PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-5 py-2.5 text-base font-semibold text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-5 py-2.5 text-base font-semibold text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 gc-btn-primary'
 const SIDE_COLORS = ['#d63a2f', '#2f6fd6', '#3fa652', '#9a4fc7']
 const OUTER = [20, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 const DIAGONALS = [
@@ -174,7 +174,7 @@ export function YutPanel({
           {myTurn && state.phase === 'move' && byOrigin.has(WAITING) && (
             <button
               type="button"
-              className="w-full rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-2 text-sm font-medium text-[color:var(--wiki-ink)] hover:bg-[color:var(--wiki-bg-2)]"
+              className="w-full rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-2 text-sm font-medium text-[color:var(--wiki-ink)] hover:bg-[color:var(--wiki-bg-2)] gc-btn"
               onClick={() => play(WAITING)}
             >
               새 말 올리기 ({YUT_NAMES[state.pending[selected]]})

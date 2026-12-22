@@ -439,3 +439,156 @@
   font-family: var(--font-han), 'Black Han Sans', sans-serif;
   font-size: 1.125rem;
 }
+
+/* ── 버튼과 입력칸 (게임 화면 공통) ───────────── */
+.gc-theme .gc-btn {
+  background: #FFFFFF;
+  color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  border-radius: 10px;
+  font-weight: 700;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.gc-theme .gc-btn:hover:not(:disabled) {
+  background: var(--wiki-bg-2);
+}
+.gc-theme .gc-btn-primary {
+  background: var(--gc-red);
+  color: #FFFFFF;
+  border: 2px solid var(--gc-ink);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--gc-ink);
+  font-weight: 700;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.gc-theme .gc-btn-primary:hover:not(:disabled) {
+  opacity: 1;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--gc-ink);
+}
+.gc-theme .gc-btn-primary:active:not(:disabled),
+.gc-theme .gc-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--gc-ink);
+}
+.gc-theme .gc-btn-primary:disabled {
+  background: var(--wiki-bg-2);
+  color: var(--wiki-ink-muted);
+  border-color: var(--wiki-rule-strong);
+  box-shadow: none;
+}
+.gc-theme .gc-field {
+  border: 2px solid var(--gc-ink);
+  border-radius: 8px;
+}
+.gc-theme .gc-field:focus {
+  box-shadow: 0 0 0 3px var(--gc-yellow);
+}
+
+/* ── 방: 코드 간판과 자리 ───────────────────── */
+.gc-roomcode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--gc-night);
+  color: #FFFFFF;
+  border: 2px solid var(--gc-ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--gc-ink);
+}
+.gc-roomcode__label {
+  font-size: 12px;
+  color: #CFC8E6;
+}
+.gc-roomcode__chars {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.gc-roomcode__chars > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 56px;
+  background: var(--gc-yellow);
+  color: var(--gc-ink);
+  border: 2px solid var(--gc-ink);
+  border-radius: 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 28px;
+  font-weight: 700;
+}
+.gc-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gc-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border: 2px solid var(--gc-ink);
+  border-radius: 12px;
+  background: #FFFFFF;
+  text-align: center;
+  font-size: 13px;
+}
+.gc-seat--me {
+  box-shadow: 3px 3px 0 var(--gc-yellow);
+}
+.gc-seat--empty {
+  border-style: dashed;
+  border-color: var(--wiki-rule-strong);
+  color: var(--wiki-ink-faint);
+}
+.gc-seat__avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 2px solid var(--gc-ink);
+  background: var(--gc-night);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+}
+.gc-seat--host .gc-seat__avatar {
+  background: var(--gc-yellow);
+  color: var(--gc-ink);
+}
+.gc-seat--empty .gc-seat__avatar {
+  border: 2px dashed var(--wiki-rule-strong);
+  background: transparent;
+  color: var(--wiki-ink-faint);
+}
+.gc-seat--off .gc-seat__avatar {
+  opacity: 0.45;
+}
+.gc-seat__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.gc-seat__note {
+  font-size: 11px;
+  color: var(--wiki-ink-muted);
+}
+
+/* 게임 판 틀: 굵은 테두리와 어긋난 그림자 */
+.gc-theme .gc-frame {
+  border: 3px solid var(--gc-ink);
+  border-radius: 14px;
+  box-shadow: 5px 5px 0 var(--gc-ink);
+}

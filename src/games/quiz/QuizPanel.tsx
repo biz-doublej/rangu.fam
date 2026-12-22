@@ -6,9 +6,9 @@ import type { RoomAck } from '@/components/gamecenter/useRoom'
 import type { QuizView } from './rules'
 
 const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-2 text-sm text-[color:var(--wiki-ink)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-2 text-sm text-[color:var(--wiki-ink)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-60 gc-btn'
 const PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 gc-btn-primary'
 const KIND_LABEL = { choice: '4지선다', ox: 'OX', number: '숫자 근접', who: '누가 그랬을까' } as const
 
 export function QuizPanel({
@@ -95,7 +95,7 @@ export function QuizPanel({
                 onChange={(event) => setNumberText(event.target.value)}
                 aria-label="숫자 답"
                 autoFocus
-                className="w-28 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-2 text-center text-base text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none"
+                className="w-28 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-2 text-center text-base text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none gc-field"
               />
               <span className="text-sm text-[color:var(--wiki-ink-soft)]">
                 {question.unit} ({question.min}~{question.max})

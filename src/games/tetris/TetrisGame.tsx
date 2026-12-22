@@ -40,9 +40,9 @@ const COLORS: Record<PieceType, string> = {
   Z: '#d64545',
 }
 const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50 gc-btn'
 const PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 gc-btn-primary'
 const PAD =
   'grid h-14 select-none place-items-center rounded-lg border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] text-[color:var(--wiki-ink)] active:bg-[color:var(--wiki-bg-2)] disabled:opacity-40'
 
@@ -332,7 +332,7 @@ export function TetrisGame({ onWalletChange }: { onWalletChange?: () => void }) 
   return (
     <div className="mx-auto flex max-w-3xl flex-wrap items-start justify-center gap-4">
       <div className="w-full max-w-[280px]">
-        <div className="relative overflow-hidden rounded-lg border border-[color:var(--wiki-rule-strong)]">
+        <div className="gc-frame relative overflow-hidden">
           <canvas
             ref={canvasRef}
             className="block h-auto w-full touch-none"

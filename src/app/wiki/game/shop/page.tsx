@@ -136,7 +136,7 @@ export default function GamecenterShopPage() {
                             type="button"
                             onClick={() => setConfirmId(null)}
                             disabled={busyId === item.id}
-                            className="rounded-md border border-[color:var(--wiki-rule-strong)] px-2.5 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)]"
+                            className="rounded-md border border-[color:var(--wiki-rule-strong)] px-2.5 py-1.5 text-sm text-[color:var(--wiki-ink-soft)] hover:bg-[color:var(--wiki-bg-2)] gc-btn"
                           >
                             취소
                           </button>
@@ -144,7 +144,7 @@ export default function GamecenterShopPage() {
                             type="button"
                             onClick={() => handlePurchase(item)}
                             disabled={busyId === item.id}
-                            className="rounded-md bg-[color:var(--wiki-accent)] px-2.5 py-1.5 text-sm font-medium text-[#fff] hover:opacity-90 disabled:opacity-50"
+                            className="rounded-md bg-[color:var(--wiki-accent)] px-2.5 py-1.5 text-sm font-medium text-[#fff] hover:opacity-90 disabled:opacity-50 gc-btn-primary"
                           >
                             {busyId === item.id ? '교환하는 중' : `${formatPoints(item.price)} 쓰기`}
                           </button>
@@ -154,7 +154,7 @@ export default function GamecenterShopPage() {
                           type="button"
                           onClick={() => setConfirmId(item.id)}
                           disabled={blocked || busyId !== null}
-                          className="rounded-md bg-[color:var(--wiki-accent)] px-3 py-1.5 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:bg-[color:var(--wiki-bg-2)] disabled:text-[color:var(--wiki-ink-muted)]"
+                          className="rounded-md bg-[color:var(--wiki-accent)] px-3 py-1.5 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:bg-[color:var(--wiki-bg-2)] disabled:text-[color:var(--wiki-ink-muted)] gc-btn-primary"
                         >
                           {reason || '교환'}
                         </button>

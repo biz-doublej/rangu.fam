@@ -8,9 +8,9 @@ import { gcFetch, useGamecenterMe } from '@/components/gamecenter/useGamecenterM
 import { QUIZ_MIN_ANSWERS, QUIZ_PROMPTS, quizAnswerLabel } from '@/games/quiz/prompts'
 
 const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-2 text-sm text-[color:var(--wiki-ink)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-panel)] px-3 py-2 text-sm text-[color:var(--wiki-ink)] hover:bg-[color:var(--wiki-bg-2)] disabled:cursor-not-allowed disabled:opacity-50 gc-btn'
 const PRIMARY =
-  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-md bg-[color:var(--wiki-accent)] px-4 py-2 text-sm font-medium text-[#fff] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 gc-btn-primary'
 const TYPE_LABEL = { choice: '4지선다', ox: 'OX', number: '숫자' } as const
 
 /** 내 답 채우기 — 카드를 넘기며 답한다. 여기 적은 답이 퀴즈 배틀의 문제가 된다. */
@@ -166,7 +166,7 @@ export default function GamecenterQuizAnswersPage() {
                       value={numberText}
                       onChange={(event) => setNumberText(event.target.value)}
                       aria-label="숫자 답"
-                      className="w-28 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-2 text-center text-base text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none"
+                      className="w-28 rounded-md border border-[color:var(--wiki-rule-strong)] bg-[color:var(--wiki-field)] px-2.5 py-2 text-center text-base text-[color:var(--wiki-ink)] focus:border-[color:var(--wiki-accent)] focus:outline-none gc-field"
                     />
                     <span className="text-sm text-[color:var(--wiki-ink-soft)]">
                       {prompt.unit} ({prompt.min}~{prompt.max})

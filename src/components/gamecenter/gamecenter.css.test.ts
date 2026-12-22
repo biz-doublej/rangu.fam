@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // 게임센터 스타일은 게임센터 안에서만 적용되어야 한다. 이랑위키 다른 화면을 건드리면 안 된다.
@@ -20,5 +20,33 @@ describe('gamecenter.css 범위', () => {
 
   it('위키 전역 변수를 :root 에서 덮어쓰지 않는다', () => {
     expect(css).not.toMatch(/:root/)
+  })
+})
+
+// 화면에서 쓰는 gc- 클래스는 모두 스타일 파일에 정의되어 있어야 한다 (오타로 스타일이 빠지는 일 방지)
+describe('gc- 클래스 정의', () => {
+  const root = resolve(__dirname, '../..')
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name)
+      if (statSync(path).isDirectory()) return walk(path)
+      return /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name) ? [path] : []
+    })
+  const sources = [...walk(join(root, 'games')), ...walk(join(root, 'components/gamecenter')), ...walk(join(root, 'app/wiki/game'))]
+  const css = readFileSync(join(__dirname, 'gamecenter.css'), 'utf8')
+
+  it('쓰이는 모든 gc- 클래스가 gamecenter.css 에 있다', () => {
+    const used = new Set<string>()
+    for (const file of sources) {
+      // id, aria-labelledby, 키프레임 이름은 클래스가 아니다
+      const text = readFileSync(file, 'utf8').replace(
+        /(?:id|aria-labelledby)="gc-[\w-]+"|@keyframes gc-[\w-]+|animation: `gc-[\w-]+/g,
+        ''
+      )
+      for (const match of text.matchAll(/(?<![\w-])gc-[a-z0-9_-]+/g)) used.add(match[0])
+    }
+    expect(used.size).toBeGreaterThan(10)
+    const missing = [...used].filter((name) => !css.includes(`.${name}`))
+    expect(missing).toEqual([])
   })
 })
