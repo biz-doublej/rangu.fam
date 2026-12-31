@@ -60,7 +60,7 @@ export default function HomePage() {
         </ul>
       </section>
 
-      <footer className="archive-footer">© 2020–2026 Rangu.fam · 이 사이트는 더 이상 업데이트되지 않습니다.</footer>
+      <footer className="archive-footer">© 2025–2027 Rangu.fam · 이 사이트는 더 이상 업데이트되지 않습니다.</footer>
     </main>
   )
 }
