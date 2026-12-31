@@ -940,7 +940,7 @@ export default function WikiDocumentPage() {
               <DocumentFunctionsPanel
                 content={currentPage.content}
                 title={currentPage.title}
-                tableOfContents={currentPage.tableOfContents}
+                templates={currentPage.templates}
                 withAnchor
               />
             )}
@@ -1823,7 +1823,7 @@ export default function WikiDocumentPage() {
             <DocumentFunctionsPanel
               content={currentPage.content}
               title={currentPage.title}
-              tableOfContents={currentPage.tableOfContents}
+              templates={currentPage.templates}
               withAnchor={false}
             />
           </div>

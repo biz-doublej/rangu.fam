@@ -23,7 +23,8 @@ export function prepareSource(raw: string): string {
 /** prepareSource 와 같고, 남은 줄마다 원문 줄 번호(1부터)를 함께 준다 — 주석 줄이 빠지면 번호가 밀리므로 */
 export function prepareSourceLines(raw: string): { text: string; lineNumbers: number[] } {
   const code: string[] = []
-  const masked = (raw || '').replace(CODE, (match) => {
+  // 줄바꿈을 먼저 \n 하나로 맞춘다 — CRLF 로 저장된 문서는 줄 끝마다 \r 이 남아 빈 줄(\n\n)을 못 찾았다
+  const masked = (raw || '').replace(/\r\n?/g, '\n').replace(CODE, (match) => {
     code.push(match)
     return `\u0000${code.length - 1}\u0000`
   })

@@ -53,4 +53,83 @@ describe('document functions', () => {
       { label: '활동 · 현재 (2회)', anchor: '활동' },
     ])
   })
+
+  it('section-balance finds one long section among a few short ones', () => {
+    const doc = `== 하나 ==\n짧은 글\n== 둘 ==\n짧은 글\n== 셋 ==\n${'가'.repeat(400)}`
+    expect(run('section-balance', doc).matches).toEqual([{ label: '셋 · 400자', anchor: '셋' }])
+  })
+
+  it('section-balance does not call a section long when all are about as long', () => {
+    const doc = ['하나', '둘', '셋'].map((title, index) => `== ${title} ==\n${'가'.repeat(400 + index * 100)}`).join('\n')
+    expect(run('section-balance', doc).matches).toEqual([])
+  })
+
+  it('keyword-density counts whole words and says how many sit inside longer words', () => {
+    const result = run('keyword-density', '역사는 길다. 역사학과 건물과 역사관.', '역사')
+    expect(result.summary).toContain('1회')
+    expect(result.metrics).toEqual([
+      { label: '낱말로 쓴 횟수', value: '1회' },
+      { label: '글자 일치 (다른 낱말 속 포함)', value: '3회' },
+      { label: '밀도', value: '20.00%' },
+      { label: '전체 어절', value: '5' },
+    ])
+  })
+
+  it('keyword-density counts every word of a phrase toward the density', () => {
+    const result = run('keyword-density', '한국 역사를 배운다. 한국 역사의 큰 흐름을 본다.', '한국 역사')
+    expect(result.metrics?.find((item) => item.label === '밀도')?.value).toBe('50.00%')
+  })
+
+  it('word-count counts paragraphs, not blank lines', () => {
+    const paragraphs = (doc: string) => run('word-count', doc).metrics?.find((item) => item.label === '문단 수')?.value
+    expect(paragraphs('== 제목 ==\n\n```\n코드\n\n코드\n```')).toBe('0')
+    expect(paragraphs('첫 문단이다.\r\n\r\n둘째 문단이다.')).toBe('2')
+  })
+
+  it('heading-outline says when the first heading starts too deep', () => {
+    const result = run('heading-outline', '=== 깊게 시작 ===\n== 개요 ==')
+    expect(result.matches).toEqual([{ label: '깊게 시작 · 첫 제목이 3단계 (이 문서의 가장 큰 제목은 2단계)', anchor: '깊게-시작' }])
+    expect(run('heading-outline', '=== 하나 ===\n=== 둘 ===').matches).toEqual([])
+  })
+
+  it('long-sentences never cuts an emoji in half', () => {
+    const label = run('long-sentences', `${'가'.repeat(59)}${'😀'.repeat(30)}.`).matches?.[0].label ?? ''
+    expect(label).toBe(`${'가'.repeat(59)}😀…`)
+  })
+
+  it('section-links knows the headings a template adds', () => {
+    const rawContent = '== 개요 ==\n[[#세부]] [[#없는 곳]]'
+    const definition = FUNCTION_DEFINITIONS.find((item) => item.id === 'section-links')!
+    const result = definition.run({
+      rawContent, plainText: '', headings: documentHeadings(rawContent), anchors: ['개요', '세부'], wordCount: 0, title: '강한울',
+    })
+    expect(result.matches).toEqual([{ label: '[[#없는 곳]]' }])
+  })
+
+  it('text-search shows the sentences with the word and the section to jump to', () => {
+    const doc = '도입부에서 창단을 말한다.\n== 역사 ==\n2020년에 창단했다. 다른 문장이다.\n== 기록 ==\n없음'
+    expect(run('text-search', doc, '창단').matches).toEqual([
+      { label: '도입부 · 도입부에서 창단을 말한다.', anchor: undefined },
+      { label: '역사 · 2020년에 창단했다.', anchor: '역사' },
+    ])
+    expect(run('text-search', doc, '없는말').summary).toContain('없습니다')
+  })
+
+  it('text-search shortens a long sentence around the word', () => {
+    const doc = `== 역사 ==\n${'앞'.repeat(40)} 창단 ${'뒤'.repeat(60)}.`
+    const label = run('text-search', doc, '창단').matches?.[0].label ?? ''
+    expect(label.startsWith('역사 · …')).toBe(true)
+    expect(label.endsWith('…')).toBe(true)
+    expect(label).toContain('창단')
+    expect(label.length).toBeLessThan(80)
+  })
+
+  it('needs-citation finds sections with figures and no footnote', () => {
+    const doc = '== 기록 ==\n2024년에 3위를 했다. 즐거운 해였다.\n== 수상 ==\n관중은 5만 명이었다.[* 구단 발표]\n== 소개 ==\n즐거운 팀이다.'
+    expect(run('needs-citation', doc).matches).toEqual([{ label: '기록 · 수치·날짜 문장 1개, 각주 없음', anchor: '기록' }])
+  })
+
+  it('spacing-variants lists words written both joined and apart', () => {
+    expect(run('spacing-variants', '이랑위키는 위키다. 이랑 위키를 쓴다.').matches).toEqual([{ label: '"이랑위키" 1회 ↔ "이랑 위키" 1회' }])
+  })
 })

@@ -4,11 +4,21 @@
  */
 import { parseCellDirectives } from '@/lib/tableColors'
 import { prepareFootnotes } from '@/lib/wiki/footnotes'
-import { resolveWikiLink } from '@/lib/wiki/links'
+import { isWikiFeatureLink, resolveWikiLink } from '@/lib/wiki/links'
 import { prepareSource, prepareSourceLines, stripEscapeJoiners } from '@/lib/wiki/source'
 import { isMarkdownSeparatorRow, nestedBody, parseBlocks, parseMarkdownTableRow, type Block } from '@/lib/wiki/parser/blocks'
-import { blockSources, blockText, documentLinks, parseDocument, walkBlocks } from '@/lib/wiki/parser/document'
+import {
+  blockSources,
+  blockText,
+  documentHeadings,
+  documentLinks,
+  parseDocument,
+  walkBlocks,
+  type DocumentHeading,
+} from '@/lib/wiki/parser/document'
 import { inlineText, parseInline, type Inline } from '@/lib/wiki/parser/inline'
+import { expandTemplateParts } from '@/lib/wiki/templates'
+import { parseHeadingLine } from '@/lib/wikiHeadings'
 
 /** HTML 태그와 표 칸 지시자만 지운다 — `3 < 5 이고 7 > 2`, `<=>` 같은 본문은 남긴다 */
 const TAGS = /<\/?[a-zA-Z][^<>\n]{0,120}>|<(?:[-|^v]*\d+|[:()]|#[^<>\s]{1,30})>/g
@@ -77,6 +87,19 @@ export function sanitizeWikiText(value: string, options: { keepLines?: boolean }
       .join('\n')
   }
   return cleaned.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * 문단 수 — 화면에 글로 보이는 문단·목록·인용 덩어리 (접기·상자 안 포함).
+ * 제목 줄, 코드 블록 안의 빈 줄, 표, 각주 내용 줄은 문단이 아니다
+ * (예전에는 원문의 빈 줄로 나눠서 글이 한 줄도 없는 문서도 4문단으로 나왔다).
+ */
+export function countParagraphs(raw: string): number {
+  let count = 0
+  walkBlocks(parseDocument(raw || '').blocks, (block) => {
+    if ((block.type === 'paragraph' || block.type === 'list' || block.type === 'quote') && blockText(block).trim()) count++
+  })
+  return count
 }
 
 /** 읽기 시간 — 초를 먼저 구해서 "1분 60초" 같은 반올림 오류가 없게 한다. */
@@ -180,7 +203,7 @@ export function auditLinks(raw: string): {
     }
     const target = link.target
     // [[목차]], [[인포박스: …]] 같은 위키 기능은 링크가 아니다
-    if (/^(목차|각주$|인포박스:|카드그리드:|탭바:)/.test(target)) continue
+    if (isWikiFeatureLink(target)) continue
     const to = resolveWikiLink(target)
     if (to.kind === 'external') {
       urls.push(to.url)
@@ -212,11 +235,19 @@ export function auditLinks(raw: string): {
 const SENTENCE_BREAK =
   /(?<=[.!?。…]["'”’)\]]?)(?<!\d{4}\.(?:[ \t]?\d{1,2}\.)?(?=[ \t]+\d))(?<!\d{4}\.[ \t]?\d{1,2}\.[ \t]?\d{1,2}\.)[ \t]+|\n+/
 
+// 문장 부호로 끝난 것 — 닫는 따옴표·괄호가 뒤따라도
+const ENDS_LIKE_A_SENTENCE = /[.!?。…]["'”’)\]]?$/
+
+/**
+ * 짧은 조각은 문장으로 세지 않는다 — 표 칸("이름", "3승")이 문장 수를 부풀리지 않게.
+ * 다만 "끝!", "좋다." 처럼 문장 부호로 끝난 것은 짧아도 문장이다
+ * (예전에는 다섯 자 이하를 모두 버려서 긴 문장 비율과 평균이 부풀었다).
+ */
 export function splitSentences(text: string): string[] {
   return (text || '')
     .split(SENTENCE_BREAK)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 5)
+    .filter((sentence) => sentence.length > 5 || (sentence.replace(/\s/g, '').length >= 2 && ENDS_LIKE_A_SENTENCE.test(sentence)))
 }
 
 /* ── 표 점검 ─────────────────────────────────────────── */
@@ -284,7 +315,8 @@ export function auditTables(raw: string): TableAudit[] {
 /* ── 자주 쓴 낱말 ────────────────────────────────────── */
 
 // 낱말 끝의 조사 — 떼고 한 글자만 남으면 조사가 아니라 낱말의 일부로 본다 ("회의", "제도", "국가")
-const JOSA = /(에서는|에서도|에게는|에게도|으로는|으로도|까지는|까지도|부터는|보다는|에는|에도|에만|에서|에게|으로|로서|로써|부터|까지|처럼|보다|이다|였다|한다|은|는|이|가|을|를|에|의|와|과|로|도|만)$/
+const JOSA_FORMS = '에서는|에서도|에게는|에게도|으로는|으로도|까지는|까지도|부터는|보다는|에는|에도|에만|에서|에게|으로|로서|로써|부터|까지|처럼|보다|이다|였다|한다|은|는|이|가|을|를|에|의|와|과|로|도|만'
+const JOSA = new RegExp(`(${JOSA_FORMS})$`)
 const STOPWORDS = new Set([
   '그리고', '하지만', '그러나', '그래서', '또한', '있다', '없다', '했다', '한다', '하는', '하고', '있는', '없는',
   '이다', '것이다', '것은', '것이', '것을', '위해', '대한', '때문', '때문에', '통해', '같은', '정도', '모든', '가장', '매우',
@@ -296,10 +328,21 @@ const SHORT_STOPWORDS = new Set([...'나너내네제저그이것수때등'])
 // 위에 걸리지만 온전한 낱말인 것
 const WHOLE_WORDS = new Set(['제도', '수도', '내과', '이과', '이의'])
 
+/**
+ * 어절에서 기호를 떼고 소문자로 — 글자·숫자만 남긴다.
+ * 로마자가 든 낱말은 안쪽의 `.` `-` 를 남긴다 ("Next.js", "e-mail" 이 "nextjs", "email" 로 붙지 않게).
+ */
+function bareWord(word: string): string {
+  const bare = /[a-z]/i.test(word)
+    ? word.replace(/[^\p{L}\p{N}.\-]/gu, '').replace(/^[.\-]+|[.\-]+$/g, '')
+    : word.replace(/[^\p{L}\p{N}]/gu, '')
+  return bare.toLowerCase()
+}
+
 export function topTerms(plain: string, limit = 10): Array<{ term: string; count: number }> {
   const words: Array<{ bare: string; stem: string }> = []
   for (const word of (plain || '').split(/\s+/)) {
-    const bare = word.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+    const bare = bareWord(word)
     if (!bare || /^\d+$/.test(bare) || STOPWORDS.has(bare)) continue
     let stem = bare.replace(JOSA, '')
     if (stem.length < 2) {
@@ -322,12 +365,138 @@ export function topTerms(plain: string, limit = 10): Array<{ term: string; count
     .map(([term, count]) => ({ term, count }))
 }
 
+/* ── 키워드 ──────────────────────────────────────────── */
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// 낱말 뒤에 붙어도 같은 낱말로 보는 것 — 조사와 "~라는", "~이며" 같은 이음말 (복수 "들" 은 그 앞에 올 수 있다)
+const KEYWORD_TAIL = `(?:들)?(?:${JOSA_FORMS}|이라는|라는|이라고|라고|이었다|이었고|였고|입니다|이며|이고|이나|이란|마다|조차|께서|한테|며|고|나|란)?`
+
+/**
+ * 키워드가 나온 횟수.
+ * - words: 낱말로 쓴 것 — 낱말 앞에서 시작하고 뒤에는 조사만 붙은 것 ("역사는" 은 세고 "역사학과", "역사관" 은 안 센다)
+ * - substrings: 글자가 일치하는 곳 전부 (다른 낱말 속 포함)
+ * - span: 키워드의 어절 수 — 밀도는 words × span ÷ 전체 어절
+ */
+export function countKeyword(plain: string, keyword: string): { words: number; substrings: number; span: number } {
+  const parts = (keyword || '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return { words: 0, substrings: 0, span: 0 }
+  const pattern = parts.map(escapeRegExp).join('\\s+')
+  const text = plain || ''
+  return {
+    words: text.match(new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?=${KEYWORD_TAIL}(?![\\p{L}\\p{N}]))`, 'giu'))?.length || 0,
+    substrings: text.match(new RegExp(pattern, 'giu'))?.length || 0,
+    span: parts.length,
+  }
+}
+
+/* ── 띄어쓰기 흔들림 ─────────────────────────────────── */
+
+export interface SpacingVariant {
+  /** 붙여 쓴 꼴과 그 횟수 */
+  joined: string
+  joinedCount: number
+  /** 띄어 쓴 꼴과 그 횟수 */
+  split: string
+  splitCount: number
+}
+
+/**
+ * 한 문서 안에서 붙여도 쓰고 띄어도 쓴 낱말 — "이랑위키" 와 "이랑 위키".
+ * 조사는 떼고 견준다 ("이랑위키는" ↔ "이랑 위키를"). 많이 띄어 쓴 것부터.
+ */
+export function spacingVariants(plain: string): SpacingVariant[] {
+  const words = (plain || '').split(/\s+/).map(bareWord).filter(Boolean)
+  const withoutJosa = (word: string) => word.replace(JOSA, '') || word
+
+  // 붙여 쓴 꼴 — 세 글자 이상인 어절, 조사를 뗀 꼴도 함께
+  const joined = new Map<string, number>()
+  for (const word of words) {
+    for (const form of new Set([word, withoutJosa(word)])) {
+      if (form.length >= 3) joined.set(form, (joined.get(form) || 0) + 1)
+    }
+  }
+
+  const split = new Map<string, { joined: string; count: number }>()
+  for (let i = 0; i + 1 < words.length; i++) {
+    const first = words[i]
+    if (STOPWORDS.has(first)) continue
+    // 조사를 뗀 꼴을 먼저 본다 — "이랑 위키를" 과 "이랑 위키의" 가 한 줄로 모이게
+    const second = [withoutJosa(words[i + 1]), words[i + 1]].find((form) => joined.has(first + form))
+    if (!second) continue
+    const key = `${first} ${second}`
+    split.set(key, { joined: first + second, count: (split.get(key)?.count || 0) + 1 })
+  }
+
+  return [...split]
+    .map(([key, value]) => ({ joined: value.joined, joinedCount: joined.get(value.joined) || 0, split: key, splitCount: value.count }))
+    .sort((a, b) => b.splitCount - a.splitCount || b.joinedCount - a.joinedCount)
+}
+
+/* ── 화면의 제목 ─────────────────────────────────────── */
+
+// 틀이 넣은 제목에 끼워 두는 보이지 않는 글자 — headingSlug 가 지우므로 id 는 그대로다
+const TEMPLATE_MARK = '\u2063'
+
+/**
+ * 틀을 펼친 화면 기준의 제목.
+ * - own: 원문에 적힌 제목만, 원문 순서 그대로 — 다만 id 는 화면에 그려진 것
+ *   (틀이 같은 이름의 제목을 앞에 넣으면 원문의 "기록" 은 화면에서 `기록-2` 가 된다)
+ * - anchors: 화면에 있는 모든 제목의 id (틀이 넣은 것 포함)
+ *
+ * 문서 함수는 원문을 분석하고 결과를 누르면 화면의 제목으로 가므로, 둘을 이렇게 이어 준다.
+ */
+export function pageHeadings(
+  raw: string,
+  templates?: Record<string, string | null | undefined> | null
+): { own: DocumentHeading[]; anchors: string[] } {
+  const rawHeadings = documentHeadings(raw || '')
+  const untouched = { own: rawHeadings, anchors: rawHeadings.map((heading) => heading.anchor) }
+  const parts = expandTemplateParts(raw || '', templates || {})
+  if (!parts.some((part) => part.fromTemplate)) return untouched
+
+  let marked = ''
+  for (const part of parts) {
+    if (!part.fromTemplate) {
+      marked += part.text
+      continue
+    }
+    // 틀을 줄 중간에 부르면 그 첫 줄은 원문 줄의 일부다
+    const startsLine = marked === '' || marked.endsWith('\n')
+    marked += part.text
+      .split('\n')
+      .map((line, index) => {
+        const heading = index > 0 || startsLine ? parseHeadingLine(line) : null
+        if (!heading) return line
+        const indent = line.match(/^\s*/)?.[0] ?? ''
+        if (/^\s*#/.test(line)) return `${indent}${'#'.repeat(heading.level)} ${TEMPLATE_MARK}${heading.title}`
+        const bars = '='.repeat(heading.level)
+        return heading.folded
+          ? `${indent}${bars}# ${TEMPLATE_MARK}${heading.title} #${bars}`
+          : `${indent}${bars} ${TEMPLATE_MARK}${heading.title} ${bars}`
+      })
+      .join('\n')
+  }
+
+  const all = documentHeadings(marked)
+  const own = all.filter((heading) => !heading.title.includes(TEMPLATE_MARK))
+  // 원문의 제목 수와 맞지 않으면(틀이 블록 구조를 바꾼 드문 경우) 짝을 믿을 수 없다 — 원문 id 를 그대로 쓴다
+  if (own.length !== rawHeadings.length) return untouched
+  return { own, anchors: all.map((heading) => heading.anchor) }
+}
+
 /* ── 시점 표현 ───────────────────────────────────────── */
 
 // 뒤에 조사만 붙은 것까지 — "현재진행형", "현재가치" 같은 합성어는 아니다.
 // "2026년 11월 현재" 처럼 날짜를 밝힌 것은 시간이 지나도 맞으므로 뺀다.
-const TIME_WORDS =
-  /(?<![\p{L}\p{N}])(?<!\d년(?: ?\d{1,2}월)?(?: ?\d{1,2}일)? )(현재|최근|요즘|올해|작년|내년|지난달|이번 달|다음 달|조만간)(?=(?:까지는|까지도|까지|부터는|부터|에는|에도|에만|에서|으로|로는|로서|로|은|는|이|가|의|에|도|만|과|와)?(?![\p{L}\p{N}]))/gu
+// 날짜는 "2026년 12월 21일", "2026.12.", "2026-12", "2026. 12. 21." 모두, 뒤에 "말"·"기준(으로)" 이 붙어도 된다.
+// ("기준" 만 있고 날짜가 없으면 흐린 표현 그대로다)
+const DATED =
+  '(?:\\d년(?: ?\\d{1,2}월)?(?: ?\\d{1,2}일)?|\\d{4}[.\\-/] ?\\d{1,2}(?:[.\\-/] ?\\d{1,2})?\\.?)(?: ?(?:초|말|중순|상반기|하반기))?(?: 기준(?:으로)?)?'
+const TIME_WORDS = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?<!${DATED} )(현재|최근|요즘|올해|작년|내년|지난달|이번 달|다음 달|조만간)(?=(?:까지는|까지도|까지|부터는|부터|에는|에도|에만|에서|으로|로는|로서|로|은|는|이|가|의|에|도|만|과|와)?(?![\\p{L}\\p{N}]))`,
+  'gu'
+)
 
 /** 시간이 지나면 틀려지는 표현을 나온 순서대로 (조사는 뗀 채) */
 export function staleTimeWords(plain: string): string[] {

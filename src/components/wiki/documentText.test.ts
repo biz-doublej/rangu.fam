@@ -3,14 +3,20 @@ import {
   auditLinks,
   auditTables,
   collectFootnotes,
+  countKeyword,
+  countParagraphs,
   formatDuration,
+  pageHeadings,
   readingTime,
   repeatedPhrases,
   sanitizeWikiText,
   splitSections,
   splitSentences,
+  spacingVariants,
+  staleTimeWords,
   topTerms,
 } from './documentText'
+import { prepareSource } from '@/lib/wiki/source'
 
 describe('sanitizeWikiText', () => {
   it('keeps the shown text of links', () => {
@@ -294,5 +300,76 @@ describe('weekly briefing 2026-12-21', () => {
       '그는 2026. 11. 24. 서울에서 태어났다.', '이후 부산으로 갔다.',
     ])
     expect(splitSentences('기준 연도는 2026. 다음 해에는 바뀐다.')).toHaveLength(2)
+  })
+})
+
+describe('weekly briefing 2027-01-01', () => {
+  it('counts links to pages whose name only starts with 목차 or 각주', () => {
+    const text = '[[목차 정리]] [[목차학]] [[각주 쓰는 법]] [[역사]] 글 [[목차]] 글 [[목차:접기]] 글 [[각주]] 글'
+    expect(auditLinks(text).internal).toBe(4)
+  })
+
+  it('leaves out time words that come with a date, in any date form', () => {
+    for (const dated of [
+      '2026년 12월 기준 현재 3승이다',
+      '2026.12. 현재 3승',
+      '(2026-12 현재)',
+      '2026. 12. 21. 현재 3승',
+      '2026년 말 현재 3승',
+      '2026년 12월 21일 기준으로 현재 3승',
+    ]) {
+      expect(staleTimeWords(dated), dated).toEqual([])
+    }
+    // 날짜 없이 "기준" 만 있으면 여전히 흐린 표현이다
+    expect(staleTimeWords('우리 기준 현재 3승, 2026년에 데뷔했고 최근 복귀')).toEqual(['현재', '최근'])
+  })
+
+  it('keeps short sentences that end in punctuation, but not loose table cells', () => {
+    expect(splitSentences('끝! 좋다. 그리고 긴 문장이 이어진다.\n이름\n강한울')).toEqual(['끝!', '좋다.', '그리고 긴 문장이 이어진다.'])
+  })
+
+  it('keeps dots and hyphens inside Latin words', () => {
+    expect(topTerms('Next.js는 좋다. Next.js를 쓴다. e-mail, e-mail.', 2)).toEqual([
+      { term: 'e-mail', count: 2 },
+      { term: 'next.js', count: 2 },
+    ])
+  })
+
+  it('counts a keyword as a word, particles allowed, apart from longer words', () => {
+    expect(countKeyword('역사는 길다. 역사학과 건물과 역사관.', '역사')).toEqual({ words: 1, substrings: 3, span: 1 })
+    expect(countKeyword('한국 역사를 배운다. 한국  역사의 흐름', '한국  역사')).toEqual({ words: 2, substrings: 2, span: 2 })
+    expect(countKeyword('React는 빠르다. reactive 와 다르다.', 'react')).toEqual({ words: 1, substrings: 2, span: 1 })
+    expect(countKeyword('C++ 와 (C++)', 'C++').words).toBe(2)
+  })
+
+  it('counts paragraphs the way the page shows them', () => {
+    expect(countParagraphs('== 제목 ==\n\n```\n코드\n\n코드\n```\n\n|| 표 || 칸 ||')).toBe(0)
+    expect(countParagraphs('첫 문단이다.[*1]\n\n둘째 문단이다.\n\n- 목록 하나\n- 목록 둘\n\n[*1] 각주 내용')).toBe(3)
+  })
+
+  it('reads CRLF documents like LF ones', () => {
+    const crlf = '== 개요 ==\r\n첫 문단이다.\r\n\r\n둘째 문단이다.\r\n== 기록 ==\r\n3승'
+    expect(prepareSource(crlf)).not.toContain('\r')
+    expect(countParagraphs(crlf)).toBe(3)
+    expect(splitSections(crlf)).toEqual(splitSections(crlf.replace(/\r\n/g, '\n')))
+  })
+
+  it('finds words written both joined and apart', () => {
+    expect(spacingVariants('이랑위키는 위키다. 이랑 위키를 쓴다. 이랑 위키의 문서. 랑구팸과 랑구 팸.')).toEqual([
+      { joined: '이랑위키', joinedCount: 1, split: '이랑 위키', splitCount: 2 },
+      { joined: '랑구팸', joinedCount: 1, split: '랑구 팸', splitCount: 1 },
+    ])
+    expect(spacingVariants('이랑위키만 쓴다. 이랑 문서도 있다.')).toEqual([])
+  })
+
+  it('gives each heading the id it has on the page once templates are filled in', () => {
+    const raw = '== 개요 ==\n{{기록틀}}\n== 기록 ==\n글 {{한줄틀}} 글'
+    const templates = { 기록틀: '== 기록 ==\n틀이 넣은 글\n=== 세부 ===', 한줄틀: '== 제목 아님 ==' }
+    const page = pageHeadings(raw, templates)
+    // 원문의 "기록" 은 틀이 넣은 "기록" 뒤에 오므로 화면에서는 기록-2 다
+    expect(page.own.map((heading) => [heading.title, heading.anchor])).toEqual([['개요', '개요'], ['기록', '기록-2']])
+    expect(page.anchors).toEqual(['개요', '기록', '세부', '기록-2'])
+    // 틀이 없으면 원문 그대로
+    expect(pageHeadings(raw, null).own.map((heading) => heading.anchor)).toEqual(['개요', '기록'])
   })
 })

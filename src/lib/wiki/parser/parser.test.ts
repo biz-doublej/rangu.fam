@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseBlocks } from './blocks'
-import { documentCategories, documentHeadings, documentLinks, documentProse } from './document'
+import { documentCategories, documentHeadings, documentLinks, documentPageLinks, documentProse } from './document'
 import { inlineLinks, inlineText, parseInline } from './inline'
 
 const types = (text: string) => parseBlocks(text).map((block) => block.type)
@@ -102,5 +102,11 @@ describe('document helpers', () => {
   it('gives the prose of a page for previews', () => {
     const content = "{{인물정보상자\n|이름=a\n}}\n== 개요 ==\n'''강한울'''은 선수다.\n- 주장\n|| 표 || 글 ||"
     expect(documentProse(content)).toBe('강한울은 선수다. 주장')
+  })
+
+  it('keeps links to pages whose name only starts with a feature word', () => {
+    // [[목차]] [[목차:접기]] [[각주]] 는 기능이지만 "목차 정리", "목차학", "각주 쓰는 법" 은 문서다
+    const content = '[[목차 정리]] [[목차학]] [[각주 쓰는 법]] [[역사]] 글 [[목차]] 글 [[목차:접기]] 글 [[각주]] 글'
+    expect(documentPageLinks(content)).toEqual(['목차 정리', '목차학', '각주 쓰는 법', '역사'])
   })
 })
