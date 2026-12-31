@@ -1851,6 +1851,40 @@ video:hover {
 /* 눈 내리기 — 눈덩이를 굴리는 동안에는 글이 선택되지 않게 하고, 인쇄에는 싣지 않는다 */
 :root.wiki-snow-rolling, :root.wiki-snow-rolling * { cursor:grabbing !important; user-select:none !important; -webkit-user-select:none !important; }
 @media print { .wiki-snow { display:none !important; } }
+
+/* 2027 새해 편지 — 대문 맨 위의 펼침 카드. 종이·잉크·도장 색은 편지 것이라 위키 색과 따로 둔다 */
+[data-section='wiki'] .wiki-letter {
+  --letter-paper:#F8F5EE; --letter-ink:#2A2521; --letter-ink-soft:#6F665D; --letter-rule:#E6DFD0; --letter-seal:#C2272D;
+  margin-bottom:1.25rem; padding:18px 20px 14px; scroll-margin-top:9.5rem; background:var(--letter-paper); border-color:var(--letter-rule); color:var(--letter-ink);
+}
+:root[data-wiki-color='dark'] [data-section='wiki'] .wiki-letter {
+  --letter-paper:#24211D; --letter-ink:#EEE6D8; --letter-ink-soft:#B0A595; --letter-rule:#3B352D; --letter-seal:#E2575B;
+}
+/* 글줄이 너무 길어지지 않게 편지지 폭으로 모은다 */
+[data-section='wiki'] .wiki-letter > * { max-width:44rem; margin-inline:auto; }
+[data-section='wiki'] .wiki-letter__head { display:flex; align-items:baseline; gap:.5rem; margin-bottom:.6rem; font-size:calc(.75rem * var(--wiki-font-scale, 1)); color:var(--letter-ink-soft); }
+[data-section='wiki'] .wiki-letter__head h2 { margin:0; padding:0; border:0; font-size:calc(.8125rem * var(--wiki-font-scale, 1)); font-weight:700; letter-spacing:.02em; color:var(--letter-seal); }
+[data-section='wiki'] .wiki-letter__body { font-family:var(--font-gaegu, cursive); font-size:calc(1.2rem * var(--wiki-font-scale, 1)); line-height:1.9; letter-spacing:-.03em; word-break:keep-all; overflow-wrap:anywhere; }
+[data-section='wiki'] .wiki-letter__body p { margin:0 0 1.1em; color:inherit; }
+[data-section='wiki'] .wiki-letter__body h3 { margin:1.7em 0 .8em; padding:0; border:0; font-family:inherit; font-size:1.35em; font-weight:700; line-height:1.5; color:inherit; }
+/* 접힌 동안에는 첫 문단을 두 줄만 보여 준다 */
+[data-section='wiki'] .wiki-letter:not(.is-open) .wiki-letter__opening { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-bottom:0; }
+[data-section='wiki'] .wiki-letter__rest { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows .4s ease, visibility 0s .4s; }
+[data-section='wiki'] .wiki-letter__rest > div { min-height:0; overflow:hidden; }
+[data-section='wiki'] .wiki-letter.is-open .wiki-letter__rest { grid-template-rows:1fr; visibility:visible; transition:grid-template-rows .4s ease, visibility 0s; }
+[data-section='wiki'] .wiki-letter__body .wiki-letter__closing { margin:1.7em 0 0; font-size:1.35em; font-weight:700; line-height:1.5; }
+[data-section='wiki'] .wiki-letter__sign { display:flex; align-items:center; justify-content:flex-end; gap:.75rem; margin-top:1.2em; padding-bottom:.25rem; text-align:right; }
+[data-section='wiki'] .wiki-letter__sign p { margin:0; line-height:1.5; }
+[data-section='wiki'] .wiki-letter__sign small { display:block; font-size:.75em; color:var(--letter-ink-soft); }
+[data-section='wiki'] .wiki-letter__seal { flex:none; width:3rem; height:3rem; color:var(--letter-seal); transform:rotate(-5deg); }
+[data-section='wiki'] .wiki-letter__toggle { display:flex; align-items:center; gap:.25rem; margin-top:.75rem; padding:.35rem .9rem; border:1px solid var(--letter-rule); border-radius:999px; background:transparent; color:var(--letter-ink-soft); font-size:calc(.8125rem * var(--wiki-font-scale, 1)); transition:color .15s ease, border-color .15s ease; }
+[data-section='wiki'] .wiki-letter__toggle:hover { color:var(--letter-ink); border-color:var(--letter-ink-soft); }
+[data-section='wiki'] .wiki-letter__toggle:focus-visible { outline:2px solid var(--wiki-accent); outline-offset:2px; }
+[data-section='wiki'] .wiki-letter__toggle svg { width:14px; height:14px; transition:transform .2s ease; }
+[data-section='wiki'] .wiki-letter.is-open .wiki-letter__toggle svg { transform:rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  [data-section='wiki'] .wiki-letter__rest, [data-section='wiki'] .wiki-letter.is-open .wiki-letter__rest, [data-section='wiki'] .wiki-letter__toggle svg { transition:none; }
+}
 :root[data-section='wiki'] main,
 [data-section='wiki'] main { --wiki-font-scale:1; font-size:calc(1rem * var(--wiki-font-scale)); }
 :root[data-wiki-font='small'] [data-section='wiki'] main { --wiki-font-scale:.84; }
