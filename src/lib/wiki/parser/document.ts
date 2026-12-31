@@ -8,7 +8,7 @@ import { prepareFootnotes, type PreparedFootnotes } from '@/lib/wiki/footnotes'
 import { prepareSource } from '@/lib/wiki/source'
 import { createHeadingSlugger } from '@/lib/wiki/slug'
 import { parseCellDirectives } from '@/lib/tableColors'
-import { resolveWikiLink } from '@/lib/wiki/links'
+import { isWikiFeatureLink, resolveWikiLink } from '@/lib/wiki/links'
 import { nestedBody, parseBlocks, parseMarkdownTableRow, type Block } from './blocks'
 import { inlineLinks, inlineText, parseInline, type InlineLink } from './inline'
 
@@ -164,7 +164,7 @@ export function documentPageLinks(content: string, currentTitle = ''): string[] 
   const titles = new Set<string>()
   for (const link of documentLinks(content)) {
     if (link.type !== 'link') continue
-    if (/^(목차|각주$|인포박스:|탭바:|카드그리드:)/.test(link.target)) continue
+    if (isWikiFeatureLink(link.target)) continue
     const target = resolveWikiLink(link.target, currentTitle)
     if (target.kind === 'page' && target.title) titles.add(target.title)
   }

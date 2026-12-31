@@ -9,6 +9,17 @@
  */
 import { headingSlug } from './slug'
 
+/**
+ * `[[목차]]` `[[목차:접기]]` `[[각주]]` `[[인포박스: …]]` `[[카드그리드: …]]` `[[탭바: …]]` 는 링크가 아니라 위키 기능이다.
+ * "목차 정리", "목차학", "각주 쓰는 법" 처럼 그 말로 시작하기만 하는 문서 이름은 링크다
+ * (예전에는 `목차` 로 시작하면 모두 기능으로 봐서 역링크와 링크 점검에서 빠졌다).
+ */
+export const WIKI_FEATURE_LINK = /^(?:(?:목차(?::접기)?|각주)$|(?:인포박스|카드그리드|탭바):)/
+
+export function isWikiFeatureLink(target: string): boolean {
+  return WIKI_FEATURE_LINK.test((target || '').trim())
+}
+
 export type WikiLinkTarget =
   | { kind: 'section'; anchor: string }
   | { kind: 'page'; title: string; section?: string }

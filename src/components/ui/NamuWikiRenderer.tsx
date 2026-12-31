@@ -386,6 +386,9 @@ const CitationBox = ({
   )
 }
 
+/** 정보상자 서명 칸의 그림 — `[[파일:주소|옵션]]` 또는 `[이미지:주소]`. 주소만 잡는다 */
+const SIGNATURE_IMAGE = /\[\[파일:([^\]|]+)(?:\|[^\]]*)?\]\]|\[이미지:([^\]]+)\]/g
+
 export default function NamuWikiRenderer({ content, generateTableOfContents = false, onLinkClick, isPreview = false, pageTitle = '' }: NamuWikiRendererProps): JSX.Element {
   const [toc, setToc] = useState<TableOfContentsItem[]>([])
   // 각주 규칙은 문서 함수(각주 점검)와 같은 함수 하나로 읽는다 — src/lib/wiki/footnotes.ts
@@ -550,11 +553,6 @@ export default function NamuWikiRenderer({ content, generateTableOfContents = fa
       window.removeEventListener('hashchange', revealHash)
     }
   }, [])
-
-
-  function renderHtml(html: string) {
-    return <span dangerouslySetInnerHTML={{ __html: html }} />
-  }
 
   // 템플릿 색상 속성 파싱 함수
   function parseTemplateColorAttributes(colorAttribs?: string): {
@@ -1513,28 +1511,26 @@ export default function NamuWikiRenderer({ content, generateTableOfContents = fa
                               className="px-3 py-2 text-gray-100 whitespace-pre-line leading-relaxed text-[13px]"
                               style={cellStyles}
                             >
-                              {/* 서명 필드는 인라인 이미지만 허용 */}
-                              {key === '서명' ? 
+                              {/* 서명 칸의 그림은 작게 그린다. 칸 값은 HTML 로 넣지 않는다 — 그림은 <img> 엘리먼트로, 나머지는 인라인 문법으로 */}
+                              {key === '서명' ? (
                                 <span style={{ display: 'inline-block', maxWidth: '100%' }}>
-                                  {colorAttributes.content.includes('[[파일:') || colorAttributes.content.includes('[이미지:') ? (
-                                    <div dangerouslySetInnerHTML={{
-                                      __html: colorAttributes.content
-                                        .replace(/\[\[파일:([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, imagePath: string) => {
-                                          const src = normalizeWikiImageSrc(imagePath)
-                                          return `<img src="${src}" alt="서명" style="max-width: 120px; max-height: 60px; display: inline-block; vertical-align: middle;" />`
-                                        })
-                                        .replace(/\[이미지:([^\]]+)\]/g, (_match, imagePath: string) => {
-                                          const src = normalizeWikiImageSrc(imagePath)
-                                          return `<img src="${src}" alt="서명" style="max-width: 120px; max-height: 60px; display: inline-block; vertical-align: middle;" />`
-                                        })
-                                    }}
-                                  />
-                                  ) : (
-                                    parseInlineElements(colorAttributes.content)
-                                  )}
-                                </span> :
+                                  {colorAttributes.content.split(SIGNATURE_IMAGE).map((part, partIndex) => {
+                                    if (!part) return null
+                                    // split 은 [글, 파일 주소, 이미지 주소] 순서로 되풀이된다
+                                    if (partIndex % 3 === 0) return <React.Fragment key={partIndex}>{parseInlineElements(part)}</React.Fragment>
+                                    return (
+                                      <img
+                                        key={partIndex}
+                                        src={normalizeWikiImageSrc(part)}
+                                        alt="서명"
+                                        className="inline-block max-w-[120px] max-h-[60px] align-middle"
+                                      />
+                                    )
+                                  })}
+                                </span>
+                              ) : (
                                 parseInlineElements(colorAttributes.content)
-                              }
+                              )}
                             </td>
                           </tr>
                         )

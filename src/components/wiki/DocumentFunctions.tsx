@@ -7,29 +7,36 @@ import {
   Calculator,
   CalendarClock,
   Clock,
+  FileSearch,
   Hash,
   Layers,
   Link2,
   ListChecks,
   ListTree,
+  Quote,
   Repeat,
   Search,
+  Space,
   Sparkles,
   Table,
   Tags
 } from 'lucide-react'
 import { revealWikiElement } from '@/lib/wikiHeadings'
 import { resolveWikiLink } from '@/lib/wiki/links'
-import { documentHeadings, documentLinks } from '@/lib/wiki/parser/document'
+import { documentLinks } from '@/lib/wiki/parser/document'
 import { headingSlug } from '@/lib/wiki/slug'
 import {
   auditLinks,
   auditTables,
   collectFootnotes,
+  countKeyword,
+  countParagraphs,
   formatDuration,
+  pageHeadings,
   readingTime,
   repeatedPhrases,
   sanitizeWikiText,
+  spacingVariants,
   splitSections,
   splitSentences,
   staleTimeWords,
@@ -57,7 +64,10 @@ export type DocumentHeading = {
 export type DocumentFunctionContext = {
   rawContent: string
   plainText: string
+  /** 원문에 적힌 제목 — 원문 순서 그대로, anchor 는 화면에 그려진 id */
   headings: DocumentHeading[]
+  /** 화면에 있는 모든 제목의 id (틀이 넣은 제목 포함). 없으면 headings 의 것만 안다 */
+  anchors?: string[]
   wordCount: number
   title: string
 }
@@ -86,6 +96,36 @@ function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** 글자 수로 자른다 — UTF-16 단위로 자르면 이모지가 반쪽이 된다 */
+function clip(text: string, limit: number) {
+  const chars = Array.from(text)
+  return chars.length > limit ? `${chars.slice(0, limit).join('')}…` : text
+}
+
+/** 가운데 값 — 긴 섹션 하나가 평균을 끌어올려도 흔들리지 않는다 */
+function median(values: number[]) {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+/**
+ * 섹션별 본문과 이동할 자리 — 첫 제목 앞의 도입부도 섹션 하나로 본다 (이동할 제목은 없다).
+ * 본문은 원문에서, 이동할 자리는 화면의 제목 id 에서 가져온다.
+ */
+function sectionsWithIntro(ctx: DocumentFunctionContext) {
+  // 도입부를 보려고 제목을 하나 붙인다 — 그래서 목차 번호는 하나씩 밀린다
+  return splitSections(`== 도입부 ==\n${ctx.rawContent}`).map((section, index) => ({
+    title: section.title,
+    body: section.body,
+    anchor: index > 0 ? ctx.headings[index - 1]?.anchor : undefined,
+  }))
+}
+
+/** 출처가 있어야 할 만한 문장 — 연도나 수치를 적은 것 */
+const CLAIM = /\d{4}년|\d+(?:[.,]\d+)*\s?(?:천|만|억|조)?\s?(?:%|퍼센트|명|원|위|회|배|건|개|점|골|승|패)/
+
 /** 결과 목록을 자를 때 "상위 N개" 표시를 붙인다 */
 const MATCH_LIMIT = 8
 function limitNote(total: number) {
@@ -108,11 +148,11 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
   {
     id: 'word-count',
     label: '분량 요약',
-    description: '단어(어절), 글자, 문단 수를 한눈에 확인합니다.',
+    description: '단어(어절), 글자, 문단 수를 한눈에 확인합니다. 문단은 화면에 글로 보이는 덩어리(문단·목록·인용)만 셉니다.',
     icon: Calculator,
     run: (ctx) => {
       const charCount = ctx.plainText.replace(/\s+/g, '').length
-      const paragraphCount = ctx.rawContent.split(/\n{2,}/).filter((part) => part.trim()).length || 0
+      const paragraphCount = countParagraphs(ctx.rawContent)
       return {
         summary: `${ctx.wordCount.toLocaleString()}개의 어절, ${charCount.toLocaleString()}자(공백 제외)로 이루어져 있습니다.`,
         metrics: [
@@ -148,20 +188,24 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
   {
     id: 'keyword-density',
     label: '키워드 밀도',
-    description: '키워드가 본문에서 얼마나 자주 등장하는지 분석합니다.',
+    description: '키워드를 낱말로 몇 번 썼는지 셉니다. 조사가 붙은 것("역사는")은 세고, 다른 낱말 속에 든 것("역사학과")은 따로 보여 줍니다.',
     icon: BarChart3,
     requiresInput: true,
     placeholder: '키워드 (예: 역사)',
     run: (ctx, keyword = '') => {
       const term = keyword.trim()
       if (!term) return { summary: '키워드를 입력해 주세요.' }
-      const regex = new RegExp(escapeRegExp(term), 'gi')
-      const count = ctx.plainText.match(regex)?.length || 0
-      const density = ctx.wordCount ? ((count / ctx.wordCount) * 100).toFixed(2) : '0'
+      const { words, substrings, span } = countKeyword(ctx.plainText, term)
+      // 두 어절짜리 키워드는 한 번 나올 때마다 두 어절을 차지한다
+      const density = ctx.wordCount ? (((words * span) / ctx.wordCount) * 100).toFixed(2) : '0'
+      const inside = substrings - words
       return {
-        summary: `"${term}" 키워드는 ${count.toLocaleString()}회 등장하며 전체 어절 중 ${density}%를 차지합니다.`,
+        summary:
+          `"${term}"은(는) 낱말로 ${words.toLocaleString()}회 쓰였고 전체 어절 중 ${density}%를 차지합니다.` +
+          (inside > 0 ? ` 다른 낱말 속에 든 것이 ${inside.toLocaleString()}회 더 있습니다.` : ''),
         metrics: [
-          { label: '등장 횟수', value: `${count.toLocaleString()}회` },
+          { label: '낱말로 쓴 횟수', value: `${words.toLocaleString()}회` },
+          { label: '글자 일치 (다른 낱말 속 포함)', value: `${substrings.toLocaleString()}회` },
           { label: '밀도', value: `${density}%` },
           { label: '전체 어절', value: ctx.wordCount.toLocaleString() }
         ]
@@ -212,7 +256,7 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
   {
     id: 'section-balance',
     label: '섹션 분량',
-    description: '비어 있는 섹션과 유난히 긴 섹션을 찾아 바로 이동합니다.',
+    description: '비어 있는 섹션과 유난히 긴 섹션(가운데 값의 3배를 넘고 300자보다 긴 것)을 찾아 바로 이동합니다.',
     icon: Layers,
     run: (ctx) => {
       const sections = splitSections(ctx.rawContent)
@@ -228,11 +272,15 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
         }
       })
       const average = sizes.reduce((sum, section) => sum + section.length, 0) / sizes.length
-      const flagged = sizes.filter((section) => section.empty || section.length > average * 3)
+      // 평균의 3배로 재면 섹션이 셋 이하일 때 긴 섹션이 절대 걸리지 않는다 (긴 섹션이 평균을 끌어올려서) — 가운데 값으로 잰다
+      const typical = median(sizes.map((section) => section.length).filter(Boolean))
+      const tooLong = (length: number) => length > Math.max(typical * 3, 300)
+      const flagged = sizes.filter((section) => section.empty || tooLong(section.length))
       const longest = [...sizes].sort((a, b) => b.length - a.length)[0]
       return {
         summary: `${sizes.length}개 섹션, 평균 ${Math.round(average).toLocaleString()}자. 비어 있거나 지나치게 긴 섹션 ${flagged.length}개.${limitNote(flagged.length)}`,
         metrics: [
+          { label: '가운데 값', value: `${Math.round(typical).toLocaleString()}자` },
           { label: '가장 긴 섹션', value: `${longest.title} (${longest.length.toLocaleString()}자)` },
           { label: '빈 섹션', value: sizes.filter((section) => section.empty).length.toLocaleString() }
         ],
@@ -292,7 +340,7 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
           { label: '긴 문장 비율', value: `${((long.length / sentences.length) * 100).toFixed(1)}%` }
         ],
         matches: long.slice(0, MATCH_LIMIT).map((sentence) => ({
-          label: sentence.length > 60 ? `${sentence.slice(0, 60)}…` : sentence
+          label: clip(sentence, 60)
         }))
       }
     }
@@ -363,10 +411,10 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
   {
     id: 'section-links',
     label: '문단 링크 점검',
-    description: '이 문서 안 문단으로 가는 링크([[#문단]]) 중 없는 문단을 가리키는 것을 찾습니다. 틀이 만든 제목은 알지 못합니다.',
+    description: '이 문서 안 문단으로 가는 링크([[#문단]]) 중 없는 문단을 가리키는 것을 찾습니다. 틀이 넣은 제목도 있는 문단으로 봅니다.',
     icon: Link2,
     run: (ctx) => {
-      const anchors = new Set([...ctx.headings, ...documentHeadings(ctx.rawContent)].map((heading) => heading.anchor))
+      const anchors = new Set(ctx.anchors ?? ctx.headings.map((heading) => heading.anchor))
       const links = documentLinks(ctx.rawContent).flatMap((link) => {
         if (link.type !== 'link') return []
         const to = resolveWikiLink(link.target, ctx.title)
@@ -389,15 +437,18 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
   {
     id: 'heading-outline',
     label: '제목 구조 점검',
-    description: '단계를 건너뛴 제목(== 다음 ====)과 똑같이 반복된 제목을 찾아 바로 이동합니다.',
+    description: '단계를 건너뛴 제목(== 다음 ====), 너무 깊은 단계로 시작한 첫 제목, 똑같이 반복된 제목을 찾아 바로 이동합니다.',
     icon: ListTree,
     run: (ctx) => {
       if (ctx.headings.length === 0) return { summary: '문단 제목이 없는 문서입니다.' }
       const seen = new Set<string>()
+      const topLevel = Math.min(...ctx.headings.map((heading) => heading.level))
       const problems = ctx.headings.flatMap((heading, index) => {
         const previous = ctx.headings[index - 1]
         const key = heading.title.trim()
         const notes = [
+          // 문서가 === 로 시작하는데 뒤에 == 가 나오면 목차에서 첫 문단이 엉뚱하게 들여쓰인다
+          index === 0 && heading.level > topLevel ? `첫 제목이 ${heading.level}단계 (이 문서의 가장 큰 제목은 ${topLevel}단계)` : '',
           previous && heading.level > previous.level + 1 ? `${previous.level}→${heading.level}단계 건너뜀` : '',
           seen.has(key) ? '같은 제목 반복' : ''
         ].filter(Boolean)
@@ -418,13 +469,12 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
     description: '"현재", "최근", "올해"처럼 시간이 지나면 틀려지는 표현을 섹션별로 찾습니다. "2026년 현재"처럼 날짜를 밝힌 것은 뺍니다.',
     icon: CalendarClock,
     run: (ctx) => {
-      // 첫 제목 앞의 도입부도 보도록 제목을 하나 붙인다 — 그래서 목차 번호는 하나씩 밀린다
-      const hits = splitSections(`== 도입부 ==\n${ctx.rawContent}`).flatMap((section, index) => {
+      const hits = sectionsWithIntro(ctx).flatMap((section) => {
         const words = staleTimeWords(sanitizeWikiText(section.body))
         if (words.length === 0) return []
         return [{
           label: `${section.title} · ${[...new Set(words)].join(', ')} (${words.length}회)`,
-          anchor: index > 0 ? ctx.headings[index - 1]?.anchor : undefined
+          anchor: section.anchor
         }]
       })
       return {
@@ -434,6 +484,77 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
         matches: hits.slice(0, MATCH_LIMIT)
       }
     }
+  },
+  {
+    id: 'text-search',
+    label: '본문 찾기',
+    description: '낱말이 들어간 문장을 섹션 이름과 함께 보여 주고 그 섹션으로 이동합니다. 섹션 찾기는 제목만, 키워드 밀도는 횟수만 봅니다.',
+    icon: FileSearch,
+    requiresInput: true,
+    placeholder: '찾을 말 (예: 창단)',
+    run: (ctx, input = '') => {
+      const term = input.trim()
+      if (!term) return { summary: '찾을 말을 입력해 주세요.' }
+      const pattern = new RegExp(term.split(/\s+/).map(escapeRegExp).join('\\s+'), 'i')
+      // 긴 문장은 찾은 말 앞 20자, 뒤 30자만 보여 준다
+      const around = (sentence: string) => {
+        const chars = Array.from(sentence)
+        if (chars.length <= 60) return sentence
+        const found = pattern.exec(sentence)!
+        const start = Math.max(0, Array.from(sentence.slice(0, found.index)).length - 20)
+        const end = Math.min(chars.length, start + 20 + Array.from(found[0]).length + 30)
+        return `${start > 0 ? '…' : ''}${chars.slice(start, end).join('')}${end < chars.length ? '…' : ''}`
+      }
+      const hits = sectionsWithIntro(ctx).flatMap((section) =>
+        splitSentences(sanitizeWikiText(section.body, { keepLines: true }))
+          .filter((sentence) => pattern.test(sentence))
+          .map((sentence) => ({ label: `${section.title} · ${around(sentence)}`, anchor: section.anchor }))
+      )
+      return {
+        summary: hits.length
+          ? `"${term}"이(가) 들어간 문장 ${hits.length.toLocaleString()}개를 찾았습니다.${limitNote(hits.length)}`
+          : `"${term}"이(가) 들어간 문장이 없습니다.`,
+        matches: hits.slice(0, MATCH_LIMIT)
+      }
+    }
+  },
+  {
+    id: 'needs-citation',
+    label: '출처 필요 섹션',
+    description: '연도나 수치를 적은 문장이 있는데 각주가 하나도 없는 섹션을 찾습니다. 각주 점검은 번호와 내용이 맞는지를, 이 함수는 출처가 아예 없는 곳을 봅니다.',
+    icon: Quote,
+    run: (ctx) => {
+      const hits = sectionsWithIntro(ctx).flatMap((section) => {
+        const notes = collectFootnotes(section.body)
+        if (notes.numberedRefs.size + notes.autoRefs > 0) return []
+        const claims = splitSentences(sanitizeWikiText(section.body, { keepLines: true })).filter((sentence) => CLAIM.test(sentence))
+        if (claims.length === 0) return []
+        return [{ label: `${section.title} · 수치·날짜 문장 ${claims.length}개, 각주 없음`, anchor: section.anchor }]
+      })
+      return {
+        summary: hits.length
+          ? `출처가 필요해 보이는 섹션이 ${hits.length}곳 있습니다.${limitNote(hits.length)}`
+          : '연도나 수치를 적은 섹션에는 모두 각주가 있습니다.',
+        matches: hits.slice(0, MATCH_LIMIT)
+      }
+    }
+  },
+  {
+    id: 'spacing-variants',
+    label: '띄어쓰기 흔들림',
+    description: '한 문서 안에서 붙여도 쓰고 띄어도 쓴 낱말("이랑위키"와 "이랑 위키")을 찾습니다. 조사는 떼고 견줍니다.',
+    icon: Space,
+    run: (ctx) => {
+      const variants = spacingVariants(ctx.plainText)
+      return {
+        summary: variants.length
+          ? `띄어쓰기가 섞인 표기가 ${variants.length}쌍 있습니다.${limitNote(variants.length)}`
+          : '띄어쓰기가 섞인 표기가 없습니다.',
+        matches: variants.slice(0, MATCH_LIMIT).map((variant) => ({
+          label: `"${variant.joined}" ${variant.joinedCount}회 ↔ "${variant.split}" ${variant.splitCount}회`
+        }))
+      }
+    }
   }
 ]
 
@@ -441,7 +562,11 @@ export const FUNCTION_DEFINITIONS: DocumentFunctionDefinition[] = [
 interface DocumentFunctionsPanelProps {
   content: string
   title: string
-  tableOfContents?: Array<{ [key: string]: any }>
+  /**
+   * 이 문서가 부르는 틀 (문서 조회 응답의 templates). 화면은 틀을 펼쳐서 그리므로,
+   * 틀이 제목을 넣으면 같은 이름 제목의 id(`기록-2`)가 원문만 봤을 때와 달라진다.
+   */
+  templates?: Record<string, string | null> | null
   /** When true, renders an anchor `id` so a "맨 아래로" jump can target it. */
   withAnchor?: boolean
 }
@@ -449,17 +574,12 @@ interface DocumentFunctionsPanelProps {
 export function DocumentFunctionsPanel({
   content,
   title,
-  tableOfContents,
+  templates,
   withAnchor = true
 }: DocumentFunctionsPanelProps) {
-  const headings = useMemo<DocumentHeading[]>(() => {
-    if (!Array.isArray(tableOfContents)) return []
-    return tableOfContents.map((item: any) => ({
-      title: item?.title || item?.text || '제목 없음',
-      anchor: (item?.anchor || item?.slug || item?.id || '').toString().replace(/^#/, ''),
-      level: item?.level || item?.depth || 1
-    }))
-  }, [tableOfContents])
+  // 분석은 원문으로 하고, 누르면 갈 자리(id)만 화면에 그려진 제목에서 가져온다
+  const page = useMemo(() => pageHeadings(content, templates), [content, templates])
+  const headings: DocumentHeading[] = page.own
 
   const plainText = useMemo(() => sanitizeWikiText(content), [content])
   const wordCount = useMemo(
@@ -468,8 +588,8 @@ export function DocumentFunctionsPanel({
   )
 
   const context = useMemo<DocumentFunctionContext>(
-    () => ({ rawContent: content, plainText, headings, wordCount, title }),
-    [content, plainText, headings, wordCount, title]
+    () => ({ rawContent: content, plainText, headings, anchors: page.anchors, wordCount, title }),
+    [content, plainText, headings, page.anchors, wordCount, title]
   )
 
   const [selectedId, setSelectedId] = useState<string>(FUNCTION_DEFINITIONS[0].id)

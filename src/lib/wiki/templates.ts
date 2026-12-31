@@ -173,16 +173,30 @@ export function templateParameters(templateContent: string): Array<{ name: strin
  * - undefined 면: 아직 불러오는 중 — 빈칸 (불러오면 다시 펼친다)
  */
 export function expandTemplates(content: string, templates: Record<string, string | null | undefined>): string {
+  return expandTemplateParts(content, templates)
+    .map((part) => part.text)
+    .join('')
+}
+
+/**
+ * expandTemplates 와 같은 결과를 조각으로 — 이어 붙이면 펼친 글이 된다.
+ * fromTemplate 은 그 조각이 원문이 아니라 틀을 채워 넣은 글이라는 뜻 (제목이 원문 것인지 틀 것인지 가릴 때 쓴다).
+ */
+export function expandTemplateParts(
+  content: string,
+  templates: Record<string, string | null | undefined>
+): Array<{ text: string; fromTemplate: boolean }> {
   const calls = findTemplateCalls(content)
-  if (calls.length === 0) return content
-  let out = ''
+  if (calls.length === 0) return [{ text: content, fromTemplate: false }]
+  const parts: Array<{ text: string; fromTemplate: boolean }> = []
   let last = 0
   for (const call of calls) {
-    out += content.slice(last, call.start)
+    parts.push({ text: content.slice(last, call.start), fromTemplate: false })
     const template = templates[call.name]
-    if (typeof template === 'string') out += fillTemplate(template, call.params)
-    else if (template === null) out += `[[${TEMPLATE_PREFIX}${call.name}]]`
+    if (typeof template === 'string') parts.push({ text: fillTemplate(template, call.params), fromTemplate: true })
+    else if (template === null) parts.push({ text: `[[${TEMPLATE_PREFIX}${call.name}]]`, fromTemplate: false })
     last = call.end
   }
-  return out + content.slice(last)
+  parts.push({ text: content.slice(last), fromTemplate: false })
+  return parts
 }
