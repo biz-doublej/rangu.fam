@@ -1848,6 +1848,9 @@ video:hover {
 [data-section='wiki'] .wiki-appearance-option { display:flex; align-items:center; gap:.45rem; font-size:.78rem; padding:.18rem 0; color:var(--wiki-ink-soft); }
 [data-section='wiki'] .wiki-appearance-option input { accent-color:var(--wiki-accent); }
 [data-section='wiki'] .wiki-appearance.is-collapsed fieldset { display:none; }
+/* 눈 내리기 — 눈덩이를 굴리는 동안에는 글이 선택되지 않게 하고, 인쇄에는 싣지 않는다 */
+:root.wiki-snow-rolling, :root.wiki-snow-rolling * { cursor:grabbing !important; user-select:none !important; -webkit-user-select:none !important; }
+@media print { .wiki-snow { display:none !important; } }
 :root[data-section='wiki'] main,
 [data-section='wiki'] main { --wiki-font-scale:1; font-size:calc(1rem * var(--wiki-font-scale)); }
 :root[data-wiki-font='small'] [data-section='wiki'] main { --wiki-font-scale:.84; }

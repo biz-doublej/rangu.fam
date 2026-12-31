@@ -162,6 +162,14 @@ export const wikiNotices = pgTable('wiki_notices', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+/** 위키 운영 설정 — 키 하나에 값 하나. 지금은 눈 내리기('snow')만 쓴다. */
+export const wikiSettings = pgTable('wiki_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 /** 위키 메인 광고 슬라이드. 어드민 대시보드에서 관리한다. */
 export const wikiAds = pgTable(
   'wiki_ads',

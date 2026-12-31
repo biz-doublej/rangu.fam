@@ -6,7 +6,7 @@ import { checkAdminAuth } from '@/lib/adminAuth'
 export const dynamic = 'force-dynamic'
 
 /**
- * 관리자 화면용 표(신고 wiki_reports, 공지 wiki_notices) 생성. 멱등, 관리자 전용.
+ * 관리자 화면용 표(신고 wiki_reports, 공지 wiki_notices, 운영 설정 wiki_settings) 생성. 멱등, 관리자 전용.
  *
  *   GET /api/admin/maintenance/admin-tools            → 상태 조회
  *   GET /api/admin/maintenance/admin-tools?confirm=1  → 적용
@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
     const status = async () => {
       const rows = await db.execute(sql`
         SELECT to_regclass('public.wiki_reports') IS NOT NULL AS "reports",
-               to_regclass('public.wiki_notices') IS NOT NULL AS "notices"
+               to_regclass('public.wiki_notices') IS NOT NULL AS "notices",
+               to_regclass('public.wiki_settings') IS NOT NULL AS "settings"
       `)
       return ((rows as any).rows ?? rows)?.[0]
     }
@@ -55,6 +56,14 @@ export async function GET(request: NextRequest) {
         ends_at timestamptz,
         created_by text,
         created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )
+    `)
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS wiki_settings (
+        key text PRIMARY KEY,
+        value jsonb NOT NULL,
+        updated_by text,
         updated_at timestamptz NOT NULL DEFAULT now()
       )
     `)

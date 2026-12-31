@@ -19,8 +19,8 @@ const TASKS: MaintenanceTask[] = [
   {
     key: 'admin-tools',
     label: '관리자 도구 표',
-    description: '신고와 위키 공지를 저장하는 표를 만듭니다.',
-    isDone: (data) => Boolean(data.status?.reports && data.status?.notices),
+    description: '신고, 위키 공지, 운영 설정(눈 내리기)을 저장하는 표를 만듭니다.',
+    isDone: (data) => Boolean(data.status?.reports && data.status?.notices && data.status?.settings),
   },
   {
     key: 'user-settings',

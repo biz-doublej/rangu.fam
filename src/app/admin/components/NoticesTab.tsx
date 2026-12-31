@@ -15,6 +15,7 @@ import {
   jsonInit,
   requestJson,
 } from './adminUi'
+import { SnowPanel } from './SnowPanel'
 
 interface Notice {
   id: string
@@ -234,6 +235,7 @@ export function NoticesTab() {
   }
 
   return (
+    <>
     <Panel
       title="위키 공지"
       description="노출 중인 공지는 위키 모든 페이지 상단에 보입니다. 회원이 닫으면 그 공지는 다시 보이지 않습니다."
@@ -269,5 +271,7 @@ export function NoticesTab() {
         </ul>
       )}
     </Panel>
+    <SnowPanel />
+    </>
   )
 }
