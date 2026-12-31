@@ -1523,7 +1523,7 @@ export default function NamuWikiRenderer({ content, generateTableOfContents = fa
                                         key={partIndex}
                                         src={normalizeWikiImageSrc(part)}
                                         alt="서명"
-                                        className="inline-block max-w-[120px] max-h-[60px] align-middle"
+                                        style={{ maxWidth: 120, maxHeight: 60, display: 'inline-block', verticalAlign: 'middle' }}
                                       />
                                     )
                                   })}

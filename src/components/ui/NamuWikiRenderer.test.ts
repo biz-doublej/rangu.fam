@@ -10,7 +10,8 @@ describe('person infobox signature', () => {
   it('draws the signature picture with its size limit', () => {
     const html = render(infobox('[[파일:/uploads/wiki/sign.png]]'))
     expect(html).toMatch(/<img[^>]*src="\/uploads\/wiki\/sign\.png"[^>]*alt="서명"/)
-    expect(html).toContain('max-w-[120px]')
+    // 위키의 그림 공통 규칙이 클래스를 이기므로 제한은 style 에 있어야 한다
+    expect(html).toMatch(/<img[^>]*style="[^"]*max-width:120px;max-height:60px/)
   })
 
   it('shows HTML written after the picture as text, never as an element', () => {
