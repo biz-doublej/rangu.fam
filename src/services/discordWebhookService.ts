@@ -94,8 +94,8 @@ export class DiscordWebhookService {
     HEART: '💖'
   }
 
-  private static readonly RANGU_AVATAR = 'https://media.discordapp.net/attachments/833512797052076044/1409566696985067600/image.png?ex=68ae8189&is=68ad3009&hm=c9fc86a2165493a637e206c0943b0ea38fe11979225d842c60481748dce24e29&=&format=webp&quality=lossless&width=1320&height=1320'
-  private static readonly WIKI_ICON = 'https://media.discordapp.net/attachments/833512797052076044/1409566696985067600/image.png?ex=68ae8189&is=68ad3009&hm=c9fc86a2165493a637e206c0943b0ea38fe11979225d842c60481748dce24e29&=&format=webp&quality=lossless&width=1320&height=1320'
+  private static readonly RANGU_AVATAR = 'https://irang.wiki/irang_icon.png'
+  private static readonly WIKI_ICON = 'https://irang.wiki/irang_icon.png'
 
   /**
    * IP 주소 마스킹 처리 (개인정보 보호)
@@ -217,7 +217,7 @@ export class DiscordWebhookService {
         icon_url: this.WIKI_ICON
       },
       title: `${this.EMOJIS.NEW_DOC} ${title}`,
-      url: `https://rangu-fam.vercel.app/wiki/${encodeURIComponent(title)}`,
+      url: `https://irang.wiki/wiki/${encodeURIComponent(title)}`,
       description: summary || '새로운 문서가 이랑위키에 추가되었습니다!',
       color: this.COLORS.RANGU_GREEN,
       fields: [
@@ -281,7 +281,7 @@ export class DiscordWebhookService {
         icon_url: this.WIKI_ICON
       },
       title: `${this.EMOJIS.EDIT_DOC} ${title}`,
-      url: `https://rangu-fam.vercel.app/wiki/${encodeURIComponent(title)}`,
+      url: `https://irang.wiki/wiki/${encodeURIComponent(title)}`,
       description: editSummary || '문서가 업데이트되었습니다.',
       color: this.COLORS.RANGU_BLUE,
       fields: [
@@ -364,7 +364,7 @@ export class DiscordWebhookService {
         icon_url: this.WIKI_ICON
       },
       title: `${emojis[action]} 문서가 ${actionText[action]}`,
-      url: `https://rangu-fam.vercel.app/wiki/${encodeURIComponent(title)}`,
+      url: `https://irang.wiki/wiki/${encodeURIComponent(title)}`,
       description: `**${author}**님이 작성한 **${title}** 문서가 ${actionText[action]}.`,
       color: colors[action],
       fields: [
