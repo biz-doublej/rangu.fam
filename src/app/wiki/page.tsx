@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { WikiShell, WikiPageHeader, WikiMeter, WikiAppearanceControls } from '@/components/wiki'
 import { WikiAdCarousel } from '@/components/wiki/WikiAdCarousel'
+import { WikiNewYearLetter } from '@/components/wiki/WikiNewYearLetter'
 import { useWikiAuth } from '@/contexts/WikiAuthContext'
 
 const iconLibrary = {
@@ -396,6 +397,9 @@ export default function WikiMainPage() {
         </>
       }
     >
+      {/* 2027 새해 편지 — 1월 31일까지만 보인다 */}
+      <WikiNewYearLetter />
+
       <WikiAdCarousel />
 
       <section className="mb-6 grid gap-4 lg:grid-cols-2">
