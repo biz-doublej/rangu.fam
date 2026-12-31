@@ -41,11 +41,15 @@ import { useWikiAdminNotifications } from '@/hooks/useWikiAdminNotifications'
 import { usePrintInLightTheme } from '@/hooks/usePrintInLightTheme'
 import { MOBILE_THEME_QUERY, resolveWikiColor } from '@/lib/wikiAppearance'
 import { useWikiNotificationSources } from '@/hooks/useWikiNotificationSources'
+import { WIKI_APPEARANCE_EVENT, WIKI_APPEARANCE_KEY, readSnowPreference, useSnowAvailable } from '@/hooks/useWikiSnow'
 
 const NotificationDropdown = dynamic(
   () => import('@/components/ui/NotificationDropdown').then(m => m.NotificationDropdown),
   { ssr: false, loading: () => <span className="inline-block h-7 w-7" /> }
 )
+
+// 눈 내리기 — 눈이 오는 때에만 캔버스를 띄우므로 첫 화면 묶음에서 뺀다
+const WikiSnow = dynamic(() => import('./WikiSnow').then(m => m.WikiSnow), { ssr: false })
 
 type ActiveNav =
   | 'main'
@@ -727,6 +731,8 @@ export function WikiShellLayoutFrame({ children }: { children: React.ReactNode }
             </aside>
           )}
         </div>
+
+        <WikiSnow />
       </div>
 
       {/* 단축키 도움말 모달 */}
@@ -872,16 +878,22 @@ export function WikiPageHeader({
 }
 
 export function WikiAppearanceControls() {
-  const savedAppearance = typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('irangwiki-appearance') || '{}') } catch { return {} } })() : {}
+  const savedAppearance = typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem(WIKI_APPEARANCE_KEY) || '{}') } catch { return {} } })() : {}
   const [fontSize, setFontSize] = useState(savedAppearance.fontSize || 'standard')
   const [width, setWidth] = useState(savedAppearance.width || 'standard')
   const [color, setColor] = useState(savedAppearance.color || 'auto')
+  // 눈은 고른 적이 있을 때만 저장한다 — 안 골랐으면 기기의 '움직임 줄이기'를 따른다
+  const [snow, setSnow] = useState<'on' | 'off' | undefined>(savedAppearance.snow === 'on' || savedAppearance.snow === 'off' ? savedAppearance.snow : undefined)
+  const snowAvailable = useSnowAvailable()
+  const [snowDefault, setSnowDefault] = useState<'on' | 'off'>('on')
+  useEffect(() => { if (!snow) setSnowDefault(readSnowPreference() ? 'on' : 'off') }, [snow])
 
   useEffect(() => {
     const root = document.documentElement
     root.dataset.wikiFont = fontSize
     root.dataset.wikiWidth = width
-    localStorage.setItem('irangwiki-appearance', JSON.stringify({ fontSize, width, color }))
+    localStorage.setItem(WIKI_APPEARANCE_KEY, JSON.stringify({ fontSize, width, color, snow }))
+    window.dispatchEvent(new Event(WIKI_APPEARANCE_EVENT))
 
     // '자동'은 화면 폭에 따라 정한다 — 휴대폰 다크, PC 라이트. 창 크기가 바뀌면 다시 맞춘다.
     const media = window.matchMedia(MOBILE_THEME_QUERY)
@@ -892,9 +904,9 @@ export function WikiAppearanceControls() {
     if (color !== 'auto') return
     media.addEventListener?.('change', apply)
     return () => media.removeEventListener?.('change', apply)
-  }, [fontSize, width, color])
+  }, [fontSize, width, color, snow])
 
-  const label = (value: string) => ({ small: '작음', standard: '표준', large: '큼', wide: '넓게', auto: '자동', light: '라이트', dark: '다크' } as Record<string, string>)[value] || value
+  const label = (value: string) => ({ small: '작음', standard: '표준', large: '큼', wide: '넓게', auto: '자동', light: '라이트', dark: '다크', on: '켜기', off: '끄기' } as Record<string, string>)[value] || value
   const choice = (group: string, value: string, current: string, set: (value: string) => void) => (
     <label className="wiki-appearance-option"><input type="radio" name={`wiki-${group}`} checked={current === value} onChange={() => set(value)} /><span>{label(value)}</span></label>
   )
@@ -904,6 +916,7 @@ export function WikiAppearanceControls() {
     <fieldset><legend>글</legend>{choice('font', 'small', fontSize, setFontSize)}{choice('font', 'standard', fontSize, setFontSize)}{choice('font', 'large', fontSize, setFontSize)}</fieldset>
     <fieldset><legend>너비</legend>{choice('width', 'standard', width, setWidth)}{choice('width', 'wide', width, setWidth)}</fieldset>
     <fieldset><legend title="자동: 휴대폰은 다크, PC는 라이트">색 (자동: 휴대폰 다크)</legend>{choice('color', 'auto', color, setColor)}{choice('color', 'light', color, setColor)}{choice('color', 'dark', color, setColor)}</fieldset>
+    {snowAvailable && <fieldset><legend title="눈꽃 단추를 누르거나 쌓인 눈을 길게 누르면 눈사람을 만들 수 있습니다">눈</legend>{choice('snow', 'on', snow ?? snowDefault, setSnow as (value: string) => void)}{choice('snow', 'off', snow ?? snowDefault, setSnow as (value: string) => void)}</fieldset>}
   </section>
 }
 
