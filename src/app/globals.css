@@ -2085,6 +2085,81 @@ video:hover {
   color: var(--wiki-ink-muted);
 }
 
+/* ── 사이트 바닥글 (랑구팸·이랑위키 공통, src/components/ui/Footer.tsx) ──
+   판권면 구성: 왼쪽에 운영사, 오른쪽에 항목 이름과 링크. 색과 글꼴은 구역마다 --footer-* 로 받는다. */
+.site-footer {
+  --footer-ink: currentColor;
+  --footer-soft: currentColor;
+  --footer-muted: currentColor;
+  --footer-rule: color-mix(in srgb, currentColor 16%, transparent);
+  --footer-accent: currentColor;
+  --footer-heart: #C2272D;
+  --footer-wordmark-font: inherit;
+  --footer-note-font: inherit;
+  --footer-note-scale: 1;
+  margin-top: 3rem;
+  padding: 2.75rem 1.25rem 2.25rem;
+  font-size: .875rem;
+  line-height: 1.65;
+}
+[data-section='wiki'] .site-footer {
+  --footer-ink: var(--wiki-ink);
+  --footer-soft: var(--wiki-ink-soft);
+  --footer-muted: var(--wiki-ink-muted);
+  --footer-rule: var(--wiki-rule);
+  --footer-accent: var(--wiki-link);
+  --footer-heart: var(--wiki-danger);
+}
+[data-section='rangu'] .site-footer {
+  --footer-ink: var(--ink-primary);
+  --footer-soft: var(--ink-soft);
+  --footer-muted: var(--ink-soft);
+  --footer-rule: rgba(43, 33, 24, 0.15);
+  --footer-accent: var(--coral);
+  --footer-heart: var(--coral);
+  --footer-wordmark-font: var(--font-han), 'Pretendard', sans-serif;
+  --footer-note-font: var(--font-caveat), cursive;
+  --footer-note-scale: 1.4; /* Caveat 는 같은 크기에서 작게 보인다 */
+}
+@media (min-width: 640px) { .site-footer { padding-inline: 2rem; } }
+.site-footer .site-footer__inner { display: grid; gap: 2rem 4rem; max-width: 72rem; margin-inline: auto; }
+@media (min-width: 900px) { .site-footer .site-footer__inner { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+.site-footer .site-footer__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin: 0; }
+.site-footer .site-footer__wordmark {
+  font-family: var(--footer-wordmark-font);
+  font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  color: var(--footer-ink);
+  text-decoration: none;
+}
+.site-footer .site-footer__wordmark:hover { color: var(--footer-accent); }
+.site-footer .site-footer__since { font-family: var(--footer-note-font); font-size: calc(1.05em * var(--footer-note-scale)); line-height: 1; color: var(--footer-muted); }
+.site-footer .site-footer__about { max-width: 24rem; margin: .75rem 0 0; color: var(--footer-soft); word-break: keep-all; }
+.site-footer .site-footer__index { display: grid; gap: .9rem; margin: 0; }
+.site-footer .site-footer__index > div { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 1.25rem; }
+.site-footer .site-footer__index dt { color: var(--footer-muted); font-weight: 400; }
+.site-footer .site-footer__index dd { margin: 0; }
+.site-footer .site-footer__links,
+.site-footer .site-footer__sites { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: 0; padding: 0; list-style: none; }
+.site-footer .site-footer__sites { flex-direction: column; }
+.site-footer .site-footer__sites li { display: flex; flex-wrap: wrap; gap: 0 .6rem; }
+.site-footer .site-footer__sites span { color: var(--footer-muted); }
+.site-footer .site-footer__link { color: var(--footer-ink); font-weight: 600; text-decoration: none; }
+.site-footer .site-footer__links .site-footer__link { font-weight: 500; }
+.site-footer .site-footer__link:hover { color: var(--footer-accent); text-decoration: underline; text-underline-offset: 3px; }
+.site-footer a:focus-visible { outline: 2px solid var(--footer-accent); outline-offset: 2px; border-radius: 3px; }
+.site-footer .site-footer__base {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.5rem;
+  max-width: 72rem; margin: 2rem auto 0; padding-top: 1rem;
+  border-top: 1px solid var(--footer-rule);
+  font-size: .8125rem; color: var(--footer-muted);
+}
+.site-footer .site-footer__base p { margin: 0; }
+.site-footer .site-footer__credit { font-family: var(--footer-note-font); font-size: calc(1.1em * var(--footer-note-scale)); line-height: 1.2; }
+.site-footer .site-footer__credit span { color: var(--footer-heart); }
+
 /* ── WikiEditor ── */
 [data-section='wiki'] .wiki-editor-shell,
 [data-section='wiki'] textarea {
